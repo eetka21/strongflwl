@@ -1,0 +1,3037 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>&nbsp;</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard Font -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css" />
+
+  <style>
+    :root {
+      --app-bg: #f5f7fa;
+      --panel-bg: #ffffff;
+      --border-color: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #1e293b;
+      --text-secondary: #64748b;
+      --accent: #3b82f6;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      background-color: var(--app-bg);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 깔끔한 슬림 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* 패널 공통 */
+    .flat-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+    }
+
+    /* 좌우 분할 리사이저 */
+    .split-resizer {
+      width: 8px;
+      cursor: col-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .split-resizer::after {
+      content: '';
+      width: 2px;
+      height: 36px;
+      background-color: #cbd5e1;
+      border-radius: 2px;
+      transition: background-color 0.15s, height 0.15s;
+    }
+    .split-resizer:hover::after,
+    .split-resizer.active::after {
+      background-color: #3b82f6;
+      height: 56px;
+    }
+
+    /* 달력 표 레이아웃 */
+    .cal-header-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      border-bottom: 1px solid var(--border-strong);
+      background-color: #f8fafc;
+    }
+    .cal-header-cell {
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      border-right: 1px solid var(--border-color);
+      color: #475569;
+    }
+    .cal-header-cell:last-child {
+      border-right: none;
+    }
+
+    .cal-body-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      min-height: 100%;
+    }
+
+    .cal-cell {
+      border-right: 1px solid var(--border-color);
+      border-bottom: 1px solid var(--border-color);
+      padding: 5px 6px 14px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      background-color: #ffffff;
+      position: relative;
+      transition: background-color 0.12s ease;
+    }
+    .cal-cell:nth-child(7n) {
+      border-right: none;
+    }
+    .cal-cell.outside-month {
+      background-color: #f9fafb;
+    }
+
+    /* 드래그 앤 드롭 시각 가이드 */
+    .cal-cell.drag-over-cell {
+      background-color: #eff6ff !important;
+      box-shadow: inset 0 0 0 1.5px #60a5fa;
+    }
+    .cal-cell.assign-mode-cell {
+      cursor: pointer;
+    }
+    .cal-cell.assign-mode-cell:hover {
+      background-color: #f0fdf4 !important;
+      box-shadow: inset 0 0 0 1.5px #34d399;
+    }
+
+    .cal-item-row {
+      position: relative;
+      border-radius: 4px;
+      transition: background-color 0.1s ease;
+    }
+    .cal-item-row.dragging {
+      opacity: 0.4;
+    }
+    .cal-item-row.drop-before::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -2px;
+      height: 2px;
+      background-color: #2563eb;
+      border-radius: 2px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .cal-item-row.drop-after::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 2px;
+      background-color: #2563eb;
+      border-radius: 2px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* 날짜 이동 포커스 하이라이트 */
+    @keyframes flashCell {
+      0%   { background-color: #dbeafe; box-shadow: inset 0 0 0 2px #3b82f6; }
+      100% { background-color: #ffffff; box-shadow: inset 0 0 0 0px transparent; }
+    }
+    .cell-flash {
+      animation: flashCell 1.3s ease-out;
+    }
+
+    /* 오른쪽 과목 보드: 글자가 세로로 쪼개지지 않도록 여유로운 2열 반응형 그리드 */
+    .subject-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 10px;
+    }
+
+    .subject-card {
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      min-height: 205px;
+      overflow: hidden;
+      transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s;
+    }
+    .subject-card.drag-over-subject {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
+    }
+    .subject-card.dragging-card {
+      opacity: 0.45;
+    }
+    .subject-card.drop-card-before {
+      border-left: 3px solid #2563eb;
+      box-shadow: -2px 0 0 0 rgba(37, 99, 235, 0.22);
+    }
+    .subject-card.drop-card-after {
+      border-right: 3px solid #2563eb;
+      box-shadow: 2px 0 0 0 rgba(37, 99, 235, 0.22);
+    }
+
+    /* 화면에서는 숨기고 인쇄 시에만 표시되는 전용 요소 */
+    .print-only {
+      display: none;
+    }
+
+    /* ==================== A4 가로 방향 달력 인쇄 최적화 ==================== */
+    @page {
+      size: A4 landscape;
+      margin: 10mm;
+    }
+
+    @media print {
+      html, body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      /* 모든 UI 조작 요소 및 오른쪽 과목 보드 숨김 */
+      .no-print,
+      header,
+      #examAddBar,
+      #assignModeBanner,
+      #paneResizer,
+      #rightPane,
+      #subjectModal,
+      #confirmDialog,
+      #toastWrap {
+        display: none !important;
+      }
+
+      /* 인쇄 전용 상단 타이틀 활성화 (학습 및 시험 일정표 + 기간 + 출력일) */
+      .print-only {
+        display: flex !important;
+      }
+
+      /* 왼쪽 달력 컨테이너 전체 너비 & 자동 높이 확장 */
+      #workspaceContainer {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+      }
+
+      #leftPane {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+        border: none !important;
+        border-radius: 0 !important;
+        background: #ffffff !important;
+      }
+
+      .cal-print-expand {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+
+      /* 선명한 격자 테두리 (참고 이미지 2 스타일) */
+      .cal-grid-table {
+        border-top: 1.2px solid #334155 !important;
+        border-left: 1.2px solid #334155 !important;
+      }
+
+      .cal-header-grid {
+        position: static !important;
+        background-color: #f1f5f9 !important;
+        border-bottom: none !important;
+      }
+
+      .cal-header-cell,
+      .cal-header-cell:last-child {
+        border-right: 1px solid #334155 !important;
+        border-bottom: 1.2px solid #334155 !important;
+        font-weight: 700 !important;
+        padding: 5px 7px !important;
+      }
+      .cal-header-cell:not(.text-blue-600):not(.text-rose-600) {
+        color: #0f172a !important;
+      }
+
+      .cal-body-grid {
+        grid-template-rows: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+      }
+
+      .cal-cell,
+      .cal-cell:nth-child(7n) {
+        border-right: 1px solid #475569 !important;
+        border-bottom: 1px solid #475569 !important;
+        background-color: #ffffff !important;
+        padding: 5px 6px 8px 6px !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .cal-cell.outside-month {
+        background-color: #f8fafc !important;
+      }
+
+      /* 주간 수에 맞춘 인쇄 셀 최소 높이 배분 */
+      .cal-body-grid[data-rows="1"] .cal-cell { min-height: 410px !important; }
+      .cal-body-grid[data-rows="2"] .cal-cell { min-height: 215px !important; }
+      .cal-body-grid[data-rows="3"] .cal-cell { min-height: 148px !important; }
+      .cal-body-grid[data-rows="4"] .cal-cell { min-height: 118px !important; }
+      .cal-body-grid[data-rows="5"] .cal-cell,
+      .cal-body-grid[data-rows="6"] .cal-cell { min-height: 94px !important; }
+
+      .cal-item-row {
+        background: transparent;
+      }
+    }
+
+    @import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap');
+
+    /* Streamlit 1단 네이티브 컨트롤 바를 사용하므로 HTML 내부 중복 1단 헤더만 숨김 */
+    header {
+      display: none !important;
+    }
+
+    /* 2단 시험 일정 추가 바: 몽글몽글 구름형 화이트 카드 (과목별 학습 계획과 실시간 100% 연동) */
+    #examAddBar {
+      display: flex !important;
+      align-items: center !important;
+      background-color: #ffffff !important;
+      border: 1.5px solid #e4ebe2 !important;
+      border-radius: 20px !important;
+      padding: 8px 14px !important;
+      margin: 0 0 8px 0 !important;
+      box-shadow: 0 4px 14px rgba(107, 144, 128, 0.05) !important;
+      min-height: 48px !important;
+    }
+    #examAddBar.hidden {
+      display: none !important;
+    }
+    #examAddBar .exam-pill-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 33px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background-color: #f8ebe6;
+      border: 1.5px solid #edd4cb;
+      color: #7d5648;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    #examAddBar input[type="date"],
+    #examAddBar select,
+    #examAddBar input[type="text"] {
+      height: 33px !important;
+      border-radius: 999px !important;
+      border: 1.5px solid #e0e7de !important;
+      background-color: #fcfbf9 !important;
+      color: #4a443f !important;
+      font-size: 12px !important;
+      padding: 0 13px !important;
+      outline: none !important;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    #examAddBar input[type="date"]:focus,
+    #examAddBar select:focus,
+    #examAddBar input[type="text"]:focus {
+      border-color: #6b9080 !important;
+      box-shadow: 0 0 0 3px rgba(107, 144, 128, 0.14) !important;
+    }
+    #examAddBar button[type="submit"] {
+      height: 33px !important;
+      padding: 0 18px !important;
+      border-radius: 999px !important;
+      background-color: #6b9080 !important;
+      color: #ffffff !important;
+      font-size: 12px !important;
+      font-weight: 700 !important;
+      border: none !important;
+      box-shadow: 0 3px 8px rgba(107, 144, 128, 0.22) !important;
+      cursor: pointer !important;
+      transition: all 0.16s ease !important;
+    }
+    #examAddBar button[type="submit"]:hover {
+      background-color: #587c6c !important;
+    }
+
+    body, button, input, select, textarea, h1, h2, h3, h4, p, span, div, label {
+      font-family: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif !important;
+    }
+
+    body {
+      background-color: #fbf9f5 !important;
+      color: #4a443f !important;
+    }
+
+    #workspaceContainer {
+      padding: 2px 0 6px 0 !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+    }
+
+    /* 달력 패널 & 과목별 학습 계획 패널: 몽글몽글 구름형 둥근 카드 + 순백색 내부 */
+    .flat-panel {
+      background-color: #ffffff !important;
+      border: 1.5px solid #e4ebe2 !important;
+      border-radius: 22px !important;
+      box-shadow: 0 6px 20px rgba(107, 144, 128, 0.05) !important;
+      overflow: hidden !important;
+    }
+
+    .cal-cell {
+      background-color: #ffffff !important;
+      border-right: 1px solid #f0f3ee !important;
+      border-bottom: 1px solid #f0f3ee !important;
+    }
+    .cal-cell.outside-month {
+      background-color: #fcfbf9 !important;
+    }
+    .cal-header-grid {
+      background-color: #f6f8f4 !important;
+      border-bottom: 1.5px solid #e4ebe2 !important;
+    }
+    .cal-header-cell {
+      border-right: 1px solid #f0f3ee !important;
+      color: #5c6b62 !important;
+      font-weight: 700 !important;
+    }
+
+    /* 달력 컨트롤 바 & 과목 보드 컨트롤 바 버튼: 몽글몽글 알약형 */
+    #leftPane .no-print button,
+    #rightPane > div:first-child button {
+      border-radius: 999px !important;
+      font-size: 11.5px !important;
+      transition: all 0.16s ease !important;
+    }
+    #rightPane > div:first-child > div:last-child > button {
+      background-color: #6b9080 !important;
+      color: #ffffff !important;
+      border: none !important;
+      padding-left: 12px !important;
+      padding-right: 12px !important;
+      box-shadow: 0 2px 6px rgba(107, 144, 128, 0.2) !important;
+    }
+    #rightPane > div:first-child > div:last-child > button:hover {
+      background-color: #587c6c !important;
+    }
+
+    .bg-slate-100 {
+      background-color: #eef3ec !important;
+      border-color: #dce5da !important;
+      border-radius: 999px !important;
+    }
+
+    #rightPane > div:nth-child(2) {
+      background-color: #ffffff !important;
+    }
+    .subject-card {
+      background-color: #ffffff !important;
+      border: 1.5px solid #e4ebe2 !important;
+      border-radius: 18px !important;
+      overflow: hidden !important;
+      box-shadow: 0 3px 10px rgba(107, 144, 128, 0.04) !important;
+    }
+
+    .split-resizer::after {
+      background-color: #d2ded4 !important;
+      border-radius: 999px !important;
+    }
+    .split-resizer:hover::after,
+    .split-resizer.active::after {
+      background-color: #6b9080 !important;
+    }
+
+    /* 비로그인 잠금 모드 스타일 */
+    body.locked-mode #examAddBar button,
+    body.locked-mode #examAddBar input,
+    body.locked-mode #examAddBar select,
+    body.locked-mode #leftPane button,
+    body.locked-mode #leftPane input,
+    body.locked-mode #rightPane button,
+    body.locked-mode #rightPane input {
+      pointer-events: none !important;
+      opacity: 0.65;
+    }
+    body.locked-mode .cal-cell,
+    body.locked-mode #subjectGrid {
+      pointer-events: none !important;
+    }
+  </style>
+
+</head>
+<body class="min-h-screen lg:h-screen flex flex-col lg:overflow-hidden select-none __BODY_LOCK_CLASS__">
+
+  <!-- ==================== 1단: 최상단 슬림 헤더 바 (높이 약 44px) ==================== -->
+  <header class="no-print min-h-[44px] px-3.5 py-1.5 bg-white border-b border-[#e2e8f0] flex flex-wrap items-center justify-between gap-2 shrink-0 z-30">
+    <!-- 좌측: 앱 제목 + 현재 표시 기간 -->
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-[2px] bg-[#3b82f6] inline-block"></span>
+        <h1 class="text-[14.5px] font-bold tracking-tight text-slate-800"> 난 할 수 있다 </h1>
+      </div>
+
+      <span class="h-3.5 w-[1px] bg-slate-200 hidden sm:inline-block"></span>
+
+      <span id="headerPeriodText" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-[4px] border border-[#e2e8f0]">
+        2026.11.23 ~ 12.20 (4주)
+      </span>
+
+      <!-- 모바일/태블릿 전용 탭 전환 -->
+      <div class="flex lg:hidden bg-slate-100 p-0.5 rounded-[5px] border border-slate-200 text-xs">
+        <button id="mobBtnBoth" onclick="setMobileTab('both')" class="px-2 py-0.5 rounded-[4px] bg-white font-semibold text-slate-800">통합</button>
+        <button id="mobBtnCal" onclick="setMobileTab('cal')" class="px-2 py-0.5 rounded-[4px] text-slate-500">달력</button>
+        <button id="mobBtnSubj" onclick="setMobileTab('subj')" class="px-2 py-0.5 rounded-[4px] text-slate-500">과목보드</button>
+      </div>
+    </div>
+
+    <!-- 우측: [시험 목록 / D-Day] · [일정 추가창 접기/펼치기] · [프린트] · [초기 샘플 복원] 및 데이터 관리 -->
+    <div class="flex items-center gap-1.5 flex-wrap text-xs">
+      <!-- 1. 시험 목록 / D-Day 팝오버 버튼 -->
+      <div class="relative" id="examPopoverWrap">
+        <button
+          type="button"
+          onclick="toggleExamPopover(event)"
+          class="h-[28px] px-2.5 rounded-[5px] border border-[#c2daff] bg-[#e8f1ff] text-[#244b8a] hover:bg-[#dce9ff] font-medium flex items-center gap-1.5 transition"
+        >
+          <span>시험 목록 / D-Day</span>
+          <span id="examCountBadge" class="px-1.5 py-0.2 bg-white rounded-[4px] text-[11px] font-bold text-[#1d4ed8]">0</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+
+        <!-- 플로팅 시험 목록 팝오버 -->
+        <div
+          id="examPopoverPanel"
+          class="hidden absolute right-0 mt-1.5 w-[350px] sm:w-[410px] max-h-[360px] overflow-y-auto bg-white border border-[#cbd5e1] rounded-[6px] shadow-lg p-2.5 z-50"
+        >
+          <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100 text-xs">
+            <span class="font-semibold text-slate-700">전체 시험 · 주요 일정 목록</span>
+            <span class="text-[11px] text-slate-400">클릭 시 해당 날짜로 이동</span>
+          </div>
+          <div id="examPopoverList" class="space-y-1">
+            <!-- JS 렌더링 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 일정 추가창 접기/펼치기 토글 버튼 -->
+      <button
+        type="button"
+        id="toggleAddBarBtn"
+        onclick="toggleExamAddBar()"
+        class="h-[28px] px-2.5 rounded-[5px] border border-[#cbd5e1] bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium transition"
+      >
+        일정 추가창 접기 ▲
+      </button>
+
+      <!-- 3. 달력 프린트 버튼 (초기 샘플 복원 바로 왼쪽 배치) -->
+      <button
+        type="button"
+        onclick="printCalendar()"
+        class="h-[28px] px-2.5 rounded-[5px] border border-[#cbd5e1] bg-white hover:bg-slate-50 text-slate-700 font-semibold flex items-center gap-1.5 transition"
+        title="현재 보고 있는 달력을 A4 가로 방향으로 인쇄합니다"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-slate-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 6 2 18 2 18 9"></polyline>
+          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+          <rect x="6" y="14" width="12" height="8"></rect>
+        </svg>
+        <span>프린트</span>
+      </button>
+
+      <!-- 4. 초기 샘플 복원 버튼 -->
+      <button
+        type="button"
+        onclick="confirmRestoreSample()"
+        class="h-[28px] px-2.5 rounded-[5px] border border-[#cbd5e1] bg-white hover:bg-slate-50 text-slate-600 font-medium transition"
+        title="참고 이미지 기본 예시 상태로 복원"
+      >
+        초기 샘플 복원
+      </button>
+
+      <span class="h-3.5 w-[1px] bg-slate-200 hidden xl:inline-block"></span>
+
+      <button
+        type="button"
+        onclick="confirmClearAll()"
+        class="h-[28px] px-2 rounded-[5px] border border-[#e2e8f0] bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-500 transition"
+        title="달력 일정 전체 비우기"
+      >
+        비우기
+      </button>
+      <button
+        type="button"
+        onclick="exportJsonFile()"
+        class="h-[28px] px-2 rounded-[5px] border border-[#e2e8f0] bg-white hover:bg-slate-50 text-slate-500 transition"
+        title="일정 JSON 백업 저장"
+      >
+        저장
+      </button>
+      <label class="h-[28px] px-2 rounded-[5px] border border-[#e2e8f0] bg-white hover:bg-slate-50 text-slate-500 transition cursor-pointer inline-flex items-center" title="저장한 JSON 파일 불러오기">
+        불러오기
+        <input type="file" accept=".json" class="hidden" onchange="importJsonFile(event)" />
+      </label>
+    </div>
+  </header>
+
+  <!-- ==================== 2단: 한 줄 몽글몽글 시험 일정 추가 바 (과목별 학습 계획 실시간 연동) ==================== -->
+  <section id="examAddBar" class="no-print shrink-0">
+    <form onsubmit="handleAddExamBarSubmit(event)" class="w-full flex items-center gap-2 text-xs">
+      <span class="exam-pill-badge">
+        시험 일정 추가
+      </span>
+
+      <!-- 날짜 선택 -->
+      <input
+        type="date"
+        id="barExamDate"
+        required
+        class="w-[145px] shrink-0"
+      />
+
+      <!-- 과목 선택 (오른쪽 과목별 학습 계획 보드에서 추가한 과목이 즉시 반영됨) -->
+      <select
+        id="barExamSubject"
+        onchange="onExamSubjectSelectChange()"
+        class="w-[185px] shrink-0 font-semibold"
+      >
+        <option value="">일반</option>
+      </select>
+
+      <!-- 세부 일정명 -->
+      <input
+        type="text"
+        id="barExamTitle"
+        required
+        placeholder="세부 일정명 입력 (예: 기말고사, 중간고사, 발표)"
+        class="flex-1 min-w-[160px] select-text"
+      />
+
+      <!-- 추가 버튼 -->
+      <button
+        type="submit"
+        class="shrink-0"
+      >
+        추가
+      </button>
+    </form>
+  </section>
+
+  <!-- 클릭 배정 모드 안내 슬림 바 (활성 시에만 노출) -->
+  <div id="assignModeBanner" class="hidden no-print px-3 py-1 bg-[#eef7e8] border-b border-[#c9e4b8] text-[#365e22] text-xs flex items-center justify-between gap-2 shrink-0">
+    <div class="flex items-center gap-2 truncate">
+      <span class="font-bold">[날짜 클릭 배정 중]</span>
+      <span id="assignModeText" class="font-medium underline truncate"></span>
+      <span class="text-[#4c7a34] hidden sm:inline">— 왼쪽 달력에서 넣을 날짜 칸을 클릭하세요 (연속 클릭 가능)</span>
+    </div>
+    <button onclick="cancelQuickAssign()" class="px-2 py-0.5 rounded-[4px] bg-white border border-[#c9e4b8] text-[#365e22] font-semibold shrink-0">
+      해제 (ESC)
+    </button>
+  </div>
+
+  <!-- ==================== 본문: 좌우 2분할 워크스페이스 ==================== -->
+  <main id="workspaceContainer" class="flex-1 flex flex-col lg:flex-row min-h-0 p-2 gap-2 lg:gap-0 overflow-hidden">
+
+    <!-- ==================== [왼쪽 창] 한눈에 보는 달력 (기본 64%) ==================== -->
+    <section id="leftPane" style="width: 60%;" class="flat-panel w-full lg:h-full flex flex-col min-w-[320px] overflow-hidden">
+      <!-- 인쇄 전용 상단 타이틀 (화면에서는 숨김, 프린트 시에만 표시) -->
+      <div id="printOnlyHeader" class="print-only items-baseline justify-between pb-2 mb-2 border-b border-slate-700">
+        <div class="flex items-baseline gap-2.5">
+          <h2 class="text-[16px] font-bold text-slate-900 tracking-tight">학습 및 시험 일정표</h2>
+          <span id="printPeriodText" class="text-[12.5px] font-semibold text-slate-600">(2026.11.23 ~ 12.20)</span>
+        </div>
+        <span id="printDateStamp" class="text-[11px] text-slate-500"></span>
+      </div>
+
+      <!-- 달력 상단 슬림 컨트롤 바 -->
+      <div class="no-print px-2.5 py-1.5 border-b border-[#e2e8f0] bg-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <!-- 좌측: 이전/오늘/다음 네비게이션 + 표시 기간 + 기준일 바로가기 -->
+        <div class="flex items-center gap-1 flex-wrap">
+          <button
+            type="button"
+            onclick="navigateCalendar(-1, true)"
+            id="jumpPrevSpanBtn"
+            class="h-[26px] px-1.5 rounded-[4px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 text-[11px]"
+            title="선택한 주 단위 이전"
+          >◀◀</button>
+          <button
+            type="button"
+            onclick="navigateCalendar(-1, false)"
+            class="h-[26px] px-2 rounded-[4px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium"
+            title="이전 (주간: 1주 / 월간: 1개월)"
+          >◀</button>
+          <button
+            type="button"
+            onclick="goToday()"
+            class="h-[26px] px-2 rounded-[4px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium"
+          >오늘</button>
+          <button
+            type="button"
+            onclick="navigateCalendar(1, false)"
+            class="h-[26px] px-2 rounded-[4px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium"
+            title="다음 (주간: 1주 / 월간: 1개월)"
+          >▶</button>
+          <button
+            type="button"
+            onclick="navigateCalendar(1, true)"
+            id="jumpNextSpanBtn"
+            class="h-[26px] px-1.5 rounded-[4px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 text-[11px]"
+            title="선택한 주 단위 다음"
+          >▶▶</button>
+
+          <span id="calendarPeriodText" class="ml-1.5 text-[13px] font-bold text-slate-800 tracking-tight">
+            2026.11.23 ~ 12.20
+          </span>
+
+          <input
+            type="date"
+            id="anchorDatePicker"
+            onchange="onAnchorDateChange(this.value)"
+            class="ml-1 h-[24px] px-1.5 text-[11px] rounded-[4px] border border-slate-200 text-slate-600 bg-slate-50 focus:outline-none focus:border-blue-400"
+            title="기준 날짜 바로 이동"
+          />
+        </div>
+
+        <!-- 우측: 1주 | 2주 | 3주 | 4주 | 5주 | 월간 세그먼트 선택 -->
+        <div class="inline-flex rounded-[5px] border border-[#cbd5e1] bg-slate-100 p-0.5 text-xs">
+          <button type="button" onclick="setViewSpan('1w')" data-span-btn="1w" class="px-2 py-0.5 rounded-[4px] transition">1주</button>
+          <button type="button" onclick="setViewSpan('2w')" data-span-btn="2w" class="px-2 py-0.5 rounded-[4px] transition">2주</button>
+          <button type="button" onclick="setViewSpan('3w')" data-span-btn="3w" class="px-2 py-0.5 rounded-[4px] transition">3주</button>
+          <button type="button" onclick="setViewSpan('4w')" data-span-btn="4w" class="px-2 py-0.5 rounded-[4px] transition">4주</button>
+          <button type="button" onclick="setViewSpan('5w')" data-span-btn="5w" class="px-2 py-0.5 rounded-[4px] transition">5주</button>
+          <button type="button" onclick="setViewSpan('month')" data-span-btn="month" class="px-2.5 py-0.5 rounded-[4px] transition">월간</button>
+        </div>
+      </div>
+
+      <!-- 달력 그리드 본문 (남은 세로 공간 100% 활용 & 인쇄 시 잘림 없이 확장) -->
+      <div class="cal-print-expand flex-1 flex flex-col min-h-0 overflow-hidden">
+        <div class="cal-print-expand flex-1 overflow-auto flex flex-col">
+          <div class="cal-print-expand cal-grid-table min-w-[620px] flex-1 flex flex-col">
+            <!-- 요일 헤더 -->
+            <div class="cal-header-grid shrink-0 sticky top-0 z-10">
+              <div class="cal-header-cell">월</div>
+              <div class="cal-header-cell">화</div>
+              <div class="cal-header-cell">수</div>
+              <div class="cal-header-cell">목</div>
+              <div class="cal-header-cell">금</div>
+              <div class="cal-header-cell text-blue-600">토</div>
+              <div class="cal-header-cell text-rose-600">일</div>
+            </div>
+
+            <!-- 날짜 셀 그리드 -->
+            <div id="calendarGrid" class="cal-body-grid flex-1">
+              <!-- JS 렌더링 -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 가운데 드래그 리사이저 핸들 ==================== -->
+    <div id="paneResizer" class="split-resizer hidden lg:flex no-print" title="드래그하여 좌우 창 너비 비율 조절"></div>
+
+    <!-- ==================== [오른쪽 창] 3열 과목별 학습 계획 보드 (기본 36%) ==================== -->
+    <section id="rightPane" style="width: 40%;" class="flat-panel w-full lg:h-full flex flex-col min-w-[300px] overflow-hidden no-print">
+      <!-- 상단 컨트롤 바 -->
+      <div class="px-2.5 py-1.5 border-b border-[#e2e8f0] bg-white flex flex-wrap items-center justify-between gap-1.5 shrink-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-[13px] font-bold text-slate-800">과목별 학습 계획</span>
+
+          <!-- 배정 방식 토글 -->
+          <div class="inline-flex rounded-[5px] border border-[#cbd5e1] bg-slate-100 p-0.5 text-[11px]">
+            <button
+              type="button"
+              id="modeCopyBtn"
+              onclick="setAssignMode('copy')"
+              class="px-2 py-0.5 rounded-[4px] bg-white font-semibold text-slate-800 shadow-2xs"
+              title="달력에 넣어도 오른쪽 목록에 원본이 유지되며 배정 횟수가 실시간 표시됩니다"
+            >복사 배정</button>
+            <button
+              type="button"
+              id="modeMoveBtn"
+              onclick="setAssignMode('move')"
+              class="px-2 py-0.5 rounded-[4px] text-slate-500"
+              title="달력에 넣으면 오른쪽 과목 목록에서 제거됩니다"
+            >이동</button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label class="inline-flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer">
+            <input
+              type="checkbox"
+              id="includeSubjNameChk"
+              checked
+              onchange="toggleIncludeSubjectName(this.checked)"
+              class="rounded border-slate-300 accent-blue-600"
+            />
+            <span>과목명 포함</span>
+          </label>
+          <button
+            type="button"
+            onclick="openSubjectModal()"
+            class="h-[25px] px-2.5 rounded-[5px] bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium transition"
+          >
+            + 과목 추가
+          </button>
+        </div>
+      </div>
+
+      <!-- 3열 과목 카드 스크롤 영역 -->
+      <div class="flex-1 overflow-y-auto p-2 bg-[#f8fafc]">
+        <div id="subjectGrid" class="subject-grid">
+          <!-- JS 렌더링 -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 모달 1: 과목 추가 / 색상 편집 ==================== -->
+  <div id="subjectModal" class="hidden fixed inset-0 z-50 bg-slate-900/25 flex items-center justify-center p-4 no-print">
+    <div class="bg-white border border-[#cbd2dc] rounded-[6px] shadow-xl w-full max-w-sm p-4 space-y-3.5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 id="subjectModalTitle" class="text-sm font-bold text-slate-800">과목 추가</h3>
+        <button type="button" onclick="closeSubjectModal()" class="text-slate-400 hover:text-slate-700 text-sm px-1">✕</button>
+      </div>
+
+      <form onsubmit="submitSubjectModal(event)" class="space-y-3">
+        <input type="hidden" id="modalSubjId" value="" />
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">과목명</label>
+          <input
+            type="text"
+            id="modalSubjName"
+            required
+            oninput="updateModalPreview()"
+            placeholder="예: 알고리즘, 교육학개론"
+            class="w-full h-8 px-2.5 text-xs rounded-[5px] border border-[#cbd2dc] focus:outline-none focus:border-blue-500 select-text"
+          />
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold text-slate-600">과목 색상 <span class="font-normal text-slate-400">(선택 안 함 가능)</span></label>
+            <span id="modalColorStatusText" class="text-[11px] text-slate-500">색상 없음</span>
+          </div>
+
+          <!-- 1) 색상 선택 안 함 & 내 마음대로 직접 색상 지정 -->
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              id="noneColorBtn"
+              onclick="selectModalColor('none')"
+              class="h-8 px-2.5 rounded-[5px] border border-slate-300 bg-white text-slate-700 text-xs font-semibold flex items-center gap-2 transition hover:bg-slate-50"
+            >
+              <span class="w-3 h-3 rounded-full bg-white border border-slate-300 shrink-0"></span>
+              <span class="truncate">색상 선택 안 함</span>
+            </button>
+
+            <label
+              id="customColorWrap"
+              class="h-8 px-2.5 rounded-[5px] border border-slate-300 bg-white text-slate-700 text-xs font-semibold flex items-center justify-between gap-1.5 cursor-pointer transition hover:bg-slate-50"
+              title="클릭하여 원하는 색상을 직접 선택하세요"
+            >
+              <span class="flex items-center gap-1.5 min-w-0">
+                <input
+                  type="color"
+                  id="modalCustomColorInput"
+                  value="#6366f1"
+                  oninput="selectModalColor(this.value)"
+                  onchange="selectModalColor(this.value)"
+                  class="w-4 h-4 p-0 border-0 bg-transparent cursor-pointer shrink-0"
+                />
+                <span id="customColorLabel" class="truncate">직접 색상 정하기</span>
+              </span>
+              <span id="customColorHex" class="text-[10px] font-mono text-slate-400 shrink-0"></span>
+            </label>
+          </div>
+
+          <!-- 2) 기본 파스텔 프리셋 8종 -->
+          <div id="modalColorGrid" class="grid grid-cols-4 gap-1.5"></div>
+
+          <!-- 3) 과목 헤더 미리보기 -->
+          <div id="modalHeaderPreview" class="px-2.5 py-1.5 rounded-[5px] border flex items-center gap-1.5 text-xs font-bold transition">
+            <span id="modalPreviewDot" class="w-2.5 h-2.5 rounded-full shrink-0"></span>
+            <span id="modalPreviewText" class="truncate">과목 헤더 미리보기</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">하단 학습 순서 / 범위 메모 (선택)</label>
+          <textarea
+            id="modalSubjMemo"
+            rows="3"
+            placeholder="예: 강의 듣기 -> 문제 풀이 -> 백지 암기&#10;8장~12장"
+            class="w-full p-2 text-xs rounded-[5px] border border-[#cbd2dc] focus:outline-none focus:border-blue-500 select-text"
+          ></textarea>
+        </div>
+
+        <div class="flex justify-end gap-1.5 pt-1">
+          <button type="button" onclick="closeSubjectModal()" class="px-3 py-1.5 text-xs rounded-[5px] border border-slate-200 text-slate-600 hover:bg-slate-50">취소</button>
+          <button type="submit" class="px-3.5 py-1.5 text-xs rounded-[5px] bg-slate-800 text-white font-medium hover:bg-slate-700">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 2: 확인 다이얼로그 (alert/confirm 대체) ==================== -->
+  <div id="confirmDialog" class="hidden fixed inset-0 z-50 bg-slate-900/25 flex items-center justify-center p-4 no-print">
+    <div class="bg-white border border-[#cbd2dc] rounded-[6px] shadow-xl w-full max-w-xs p-4 space-y-3">
+      <h4 id="confirmTitle" class="text-sm font-bold text-slate-800">확인</h4>
+      <p id="confirmMessage" class="text-xs text-slate-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-1.5 pt-1">
+        <button onclick="resolveConfirm(false)" class="px-3 py-1.5 text-xs rounded-[5px] border border-slate-200 text-slate-600 hover:bg-slate-50">취소</button>
+        <button onclick="resolveConfirm(true)" class="px-3.5 py-1.5 text-xs rounded-[5px] bg-slate-800 text-white font-medium hover:bg-slate-700">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 우측 하단 심플 토스트 알림 -->
+  <div id="toastWrap" class="fixed bottom-3 right-3 z-50 flex flex-col gap-1.5 pointer-events-none no-print"></div>
+
+  <!-- ==================== 애플리케이션 로직 ==================== -->
+  <script>
+    const CURRENT_USER_ID = '__USER_ID__';
+    const DB_SYNC_PORT = '__DB_SYNC_PORT__';
+    const INITIAL_DB_STATE = __INITIAL_DB_JSON__;
+
+    // 8종 채도 낮춘 차분한 플랫 파스텔 팔레트
+    const PASTEL_PALETTE = [
+      { key: 'blue',    label: '소프트 블루',   bg: '#e8f1ff', border: '#c2daff', text: '#244b8a', dot: '#4a80d4' }, // 물리화학실험
+      { key: 'purple',  label: '소프트 퍼플',   bg: '#f2edff', border: '#d6c8ff', text: '#4e358c', dot: '#7c5cd6' }, // 정보윤리교육개론
+      { key: 'mint',    label: '소프트 민트',   bg: '#e6f7f1', border: '#bce8d9', text: '#1c614c', dot: '#329677' }, // 운영체제
+      { key: 'sky',     label: '소프트 스카이', bg: '#e6f5fa', border: '#bae0ee', text: '#1b5a70', dot: '#3289a8' }, // 컴퓨터네트워크
+      { key: 'pink',    label: '소프트 로즈',   bg: '#ffedf2', border: '#ffc7d6', text: '#872d48', dot: '#d95b80' }, // 물리화학I
+      { key: 'yellow',  label: '소프트 옐로우', bg: '#fff8e3', border: '#ffe59e', text: '#785810', dot: '#d4a024' }, // 생활지도와 상담
+      { key: 'orange',  label: '소프트 피치',   bg: '#fff0e6', border: '#ffd3b8', text: '#854218', dot: '#db7a3d' }, // 자료구조
+      { key: 'green',   label: '소프트 그린',   bg: '#eef7e8', border: '#c9e4b8', text: '#365e22', dot: '#619944' }  // 교직실무
+    ];
+
+    // 색상 선택 안 함(무채색) 기본 팔레트
+    const NONE_PALETTE = {
+      key: 'none',
+      isNone: true,
+      label: '색상 없음',
+      headerBg: '#ffffff',
+      bg: '#f8fafc',
+      border: '#cbd5e1',
+      headerBorder: '#e2e8f0',
+      text: '#1e293b',
+      dot: '#94a3b8'
+    };
+
+    // HSL -> 7자리 #rrggbb HEX 변환 헬퍼
+    function hslToHex(h, s, l) {
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const hp = (h % 360) / 60;
+      const x = c * (1 - Math.abs((hp % 2) - 1));
+      let r1 = 0, g1 = 0, b1 = 0;
+
+      if (hp >= 0 && hp < 1) { r1 = c; g1 = x; b1 = 0; }
+      else if (hp >= 1 && hp < 2) { r1 = x; g1 = c; b1 = 0; }
+      else if (hp >= 2 && hp < 3) { r1 = 0; g1 = c; b1 = x; }
+      else if (hp >= 3 && hp < 4) { r1 = 0; g1 = x; b1 = c; }
+      else if (hp >= 4 && hp < 5) { r1 = x; g1 = 0; b1 = c; }
+      else { r1 = c; g1 = 0; b1 = x; }
+
+      const m = l - c / 2;
+      const toHex = (v) => Math.min(255, Math.max(0, Math.round((v + m) * 255))).toString(16).padStart(2, '0');
+      return `#${toHex(r1)}${toHex(g1)}${toHex(b1)}`;
+    }
+
+    // 사용자 지정 #rrggbb 색상을 부드러운 파스텔 7자리 HEX 팔레트로 자동 변환
+    function buildCustomHexPalette(hexStr) {
+      const clean = String(hexStr || '').replace('#', '').trim();
+      if (!/^[0-9a-fA-F]{6}$/.test(clean)) return NONE_PALETTE;
+
+      const normHex = `#${clean.toLowerCase()}`;
+      const r = parseInt(clean.slice(0, 2), 16) / 255;
+      const g = parseInt(clean.slice(2, 4), 16) / 255;
+      const b = parseInt(clean.slice(4, 6), 16) / 255;
+
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      let h = 0, s = 0;
+      const l = (max + min) / 2;
+
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+        else if (max === g) h = ((b - r) / d + 2) * 60;
+        else h = ((r - g) / d + 4) * 60;
+      }
+
+      // 무채색에 가까운 색상을 선택한 경우
+      if (s < 0.06) {
+        const bgHex = hslToHex(h, 0.04, 0.96);
+        const borderHex = hslToHex(h, 0.08, 0.83);
+        const textHex = hslToHex(h, 0.12, 0.22);
+        const dotHex = l > 0.85 ? hslToHex(h, 0.06, 0.58) : normHex;
+        return {
+          key: normHex,
+          isNone: false,
+          isCustom: true,
+          label: `직접 지정 (${normHex.toUpperCase()})`,
+          headerBg: bgHex,
+          bg: bgHex,
+          border: borderHex,
+          headerBorder: borderHex,
+          text: textHex,
+          dot: dotHex
+        };
+      }
+
+      // 채도가 있는 색상을 선택한 경우 부드러운 파스텔 톤으로 보정 (모두 7자리 #rrggbb)
+      const bgHex = hslToHex(h, Math.min(0.85, Math.max(0.42, s)), 0.95);
+      const borderHex = hslToHex(h, Math.min(0.75, Math.max(0.38, s)), 0.84);
+      const textHex = hslToHex(h, Math.min(0.72, Math.max(0.40, s)), 0.28);
+      const dotHex = l > 0.84 ? hslToHex(h, Math.max(0.48, s), 0.65) : normHex;
+
+      return {
+        key: normHex,
+        isNone: false,
+        isCustom: true,
+        label: `직접 지정 (${normHex.toUpperCase()})`,
+        headerBg: bgHex,
+        bg: bgHex,
+        border: borderHex,
+        headerBorder: borderHex,
+        text: textHex,
+        dot: dotHex
+      };
+    }
+
+    // 유틸리티 함수
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function parseYMD(ymd) {
+      const [y, m, d] = ymd.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatYMD(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getMonday(date) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+
+    function addDays(date, n) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      d.setDate(d.getDate() + n);
+      return d;
+    }
+
+    function todayYMD() {
+      return formatYMD(new Date());
+    }
+
+    function getDdayLabel(targetYmd) {
+      const t0 = parseYMD(todayYMD());
+      const t1 = parseYMD(targetYmd);
+      const diff = Math.round((t1 - t0) / 86400000);
+      if (diff === 0) return 'D-Day';
+      if (diff > 0) return `D-${diff}`;
+      return `D+${Math.abs(diff)}`;
+    }
+
+    function esc(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // ==================== 초기 기본 데이터 생성 (참고 이미지 1·2 및 sourceTaskId 완벽 반영) ====================
+    function createInitialSampleState() {
+      const today = todayYMD();
+      const monStr = formatYMD(getMonday(parseYMD(today)));
+      return {
+        settings: {
+          viewSpan: '4w',
+          anchorDate: monStr,
+          assignMode: 'copy',
+          includeSubjectName: true,
+          leftWidthPercent: 60,
+          showAddBar: true
+        },
+        subjects: [],
+        calendarByDate: {}
+      };
+    }
+
+    // ==================== 전역 런타임 상태 ====================
+    let state = loadState();
+    let quickAssignTask = null;          // { subjectId, taskId, text }
+    let dragPayload = null;              // 드래그 소스 데이터
+    let editingCalItemId = null;         // 클릭하여 인라인 수정 중인 달력 항목 ID
+    let inlineAddCellDate = null;        // 셀 내부 '+' 빠른 추가 입력창이 열린 날짜
+    let editingSubjTaskId = null;        // 과목 보드에서 수정 중인 세부 계획 ID
+    let editingSubjTitleId = null;       // 과목명 인라인 수정 ID
+    let editingSubjMemoId = null;        // 과목 메모 인라인 수정 ID
+    let modalPickedColor = 'none';       // 과목 모달 기본값: 색상 선택 안 함 ('none')
+    let confirmCallback = null;
+
+    const SAMPLE_SUBJECT_FALLBACK = {
+      subj_1: { color: 'blue', name: '물리화학실험' },
+      subj_2: { color: 'purple', name: '정보윤리교육개론' },
+      subj_3: { color: 'mint', name: '운영체제' },
+      subj_4: { color: 'sky', name: '컴퓨터네트워크' },
+      subj_5: { color: 'pink', name: '물리화학I' },
+      subj_6: { color: 'yellow', name: '생활지도와 상담' },
+      subj_7: { color: 'orange', name: '자료구조' },
+      subj_8: { color: 'green', name: '교직실무' }
+    };
+
+    function hydrateCalendarSnapshots(data) {
+      if (!data || !Array.isArray(data.subjects) || !data.calendarByDate) return data;
+      const subjMap = Object.create(null);
+      for (const s of data.subjects) {
+        subjMap[s.id] = s;
+      }
+      for (const ymd of Object.keys(data.calendarByDate)) {
+        const list = data.calendarByDate[ymd] || [];
+        for (const item of list) {
+          if (!item.subjectId) continue;
+          if (subjMap[item.subjectId]) {
+            item.subjectColor = subjMap[item.subjectId].color || 'none';
+            item.subjectName = subjMap[item.subjectId].name || '';
+          } else if (!item.subjectColor && SAMPLE_SUBJECT_FALLBACK[item.subjectId]) {
+            item.subjectColor = SAMPLE_SUBJECT_FALLBACK[item.subjectId].color;
+            item.subjectName = SAMPLE_SUBJECT_FALLBACK[item.subjectId].name;
+          }
+        }
+      }
+      return data;
+    }
+
+    const LOCAL_BACKUP_KEY = `strongflwl_account_cache_v27_${CURRENT_USER_ID}`;
+
+    function loadState() {
+      if (CURRENT_USER_ID === 'guest') {
+        return hydrateCalendarSnapshots(createInitialSampleState());
+      }
+      let dbObj = null;
+      if (INITIAL_DB_STATE && typeof INITIAL_DB_STATE === 'object' && Array.isArray(INITIAL_DB_STATE.subjects) && INITIAL_DB_STATE.calendarByDate) {
+        dbObj = INITIAL_DB_STATE;
+      }
+
+      let localObj = null;
+      try {
+        const rawLocal = localStorage.getItem(LOCAL_BACKUP_KEY);
+        if (rawLocal) {
+          const parsed = JSON.parse(rawLocal);
+          if (parsed && Array.isArray(parsed.subjects) && parsed.calendarByDate) {
+            localObj = parsed;
+          }
+        }
+      } catch (e) {}
+
+      // 서버 DB가 비어있고 로컬 계정 캐시에만 과목이 있는 경우 자동 복구하여 DB에 동기화
+      if (dbObj) {
+        if (dbObj.subjects.length === 0 && localObj && localObj.subjects.length > 0 && !(PENDING_ACTION && PENDING_ACTION.type === 'reset_all')) {
+          dbObj.subjects = localObj.subjects;
+        }
+        return hydrateCalendarSnapshots(dbObj);
+      }
+      if (localObj) {
+        return hydrateCalendarSnapshots(localObj);
+      }
+      return hydrateCalendarSnapshots(createInitialSampleState());
+    }
+
+    let dbSyncTimer = null;
+    function pushStateToParentDb() {
+      if (CURRENT_USER_ID === 'guest') return;
+      try {
+        const payloadStr = JSON.stringify(state);
+        try {
+          localStorage.setItem(LOCAL_BACKUP_KEY, payloadStr);
+        } catch (e) {}
+        if (DB_SYNC_PORT) {
+          const subjSig = (state.subjects || []).map(s => `${s.id}:${s.name}:${s.color}`).join('|');
+          const prevSig = window.__lastSyncedSubjSig;
+          window.__lastSyncedSubjSig = subjSig;
+
+          fetch(`http://127.0.0.1:${DB_SYNC_PORT}/save_planner`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userid: CURRENT_USER_ID,
+              planner: state
+            }),
+            keepalive: true
+          }).then(() => {
+            if (prevSig !== undefined && prevSig !== subjSig) {
+              try {
+                window.parent.postMessage({ type: 'STRONGFLWL_SUBJECTS_UPDATED' }, '*');
+              } catch (e) {}
+            }
+          }).catch(() => {});
+        }
+      } catch (e) {
+        console.error('DB sync failed:', e);
+      }
+    }
+
+    function saveState(immediate = true) {
+      if (CURRENT_USER_ID === 'guest') return;
+      try {
+        localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(state));
+      } catch (e) {}
+      clearTimeout(dbSyncTimer);
+      if (immediate) {
+        pushStateToParentDb();
+      } else {
+        dbSyncTimer = setTimeout(pushStateToParentDb, 80);
+      }
+    }
+
+    function getSubject(subjectId) {
+      return state.subjects.find(s => s.id === subjectId) || null;
+    }
+
+    function resolveCalendarItemSubjectMeta(item) {
+      const subj = item.subjectId ? getSubject(item.subjectId) : null;
+      if (subj) {
+        return { name: subj.name, pal: getPalette(subj.color) };
+      }
+      if (item.subjectColor) {
+        return { name: item.subjectName || '', pal: getPalette(item.subjectColor) };
+      }
+      if (item.subjectId && SAMPLE_SUBJECT_FALLBACK[item.subjectId]) {
+        const fb = SAMPLE_SUBJECT_FALLBACK[item.subjectId];
+        return { name: fb.name, pal: getPalette(fb.color) };
+      }
+      return { name: '', pal: null };
+    }
+
+    function syncSubjectSnapshotToCalendar(subj) {
+      if (!subj) return;
+      for (const ymd of Object.keys(state.calendarByDate)) {
+        const list = state.calendarByDate[ymd] || [];
+        for (const item of list) {
+          if (item.subjectId === subj.id) {
+            item.subjectColor = subj.color || 'none';
+            item.subjectName = subj.name || '';
+          }
+        }
+      }
+    }
+
+    // 'none'(무색상), 기본 프리셋 8종, '#rrggbb'(사용자 직접 지정 색상) 통합 팔레트 반환
+    function getPalette(colorKey) {
+      if (!colorKey || colorKey === 'none') {
+        return NONE_PALETTE;
+      }
+      const preset = PASTEL_PALETTE.find(p => p.key === colorKey);
+      if (preset) {
+        return {
+          ...preset,
+          isNone: false,
+          isCustom: false,
+          headerBg: preset.bg,
+          headerBorder: preset.border
+        };
+      }
+      if (typeof colorKey === 'string' && colorKey.startsWith('#')) {
+        return buildCustomHexPalette(colorKey);
+      }
+      return NONE_PALETTE;
+    }
+
+    // ==================== 달력 프린트 실행 함수 ====================
+    function printCalendar() {
+      // 열려 있는 팝오버나 인라인 입력창을 닫아 깔끔한 인쇄 화면 보장
+      document.getElementById('examPopoverPanel').classList.add('hidden');
+      if (editingCalItemId || inlineAddCellDate) {
+        editingCalItemId = null;
+        inlineAddCellDate = null;
+        renderCalendar();
+      }
+      // 모바일에서 '과목보드' 탭만 보고 있던 경우에도 왼쪽 달력이 출력되도록 일시 해제
+      document.getElementById('leftPane').classList.remove('hidden');
+
+      const stampEl = document.getElementById('printDateStamp');
+      if (stampEl) {
+        stampEl.textContent = `출력일: ${todayYMD().replace(/-/g, '.')}`;
+      }
+
+      const prevTitle = document.title;
+      document.title = '\u00A0';
+      try { window.parent.postMessage({ type: 'STRONGFLWL_CLEAR_PARENT_TITLE' }, '*'); } catch (e) {}
+      window.print();
+      setTimeout(() => { document.title = prevTitle; }, 300);
+    }
+
+    // ==================== 핵심: 실시간 배정 카운트 계산 ====================
+    function buildTaskCountMap() {
+      const counts = Object.create(null);
+      for (const ymd of Object.keys(state.calendarByDate)) {
+        const list = state.calendarByDate[ymd] || [];
+        for (const item of list) {
+          if (item.sourceTaskId) {
+            counts[item.sourceTaskId] = (counts[item.sourceTaskId] || 0) + 1;
+          }
+        }
+      }
+      return counts;
+    }
+
+    // 등록된 전체 시험 목록 실시간 수집
+    function collectAllExams() {
+      const exams = [];
+      for (const ymd of Object.keys(state.calendarByDate)) {
+        const list = state.calendarByDate[ymd] || [];
+        for (const item of list) {
+          if (item.kind === 'exam') {
+            exams.push({ ...item, date: ymd });
+          }
+        }
+      }
+      exams.sort((a, b) => a.date.localeCompare(b.date));
+      return exams;
+    }
+
+    // ==================== 알림 & 확인 모달 ====================
+    function showToast(msg) {
+      const wrap = document.getElementById('toastWrap');
+      const el = document.createElement('div');
+      el.className = 'px-3 py-1.5 rounded-[5px] bg-slate-800 text-white text-xs font-medium shadow-md transition-opacity duration-200';
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 220);
+      }, 1900);
+    }
+
+    function openConfirm(title, msg, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = msg;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmDialog').classList.remove('hidden');
+    }
+
+    function resolveConfirm(ok) {
+      document.getElementById('confirmDialog').classList.add('hidden');
+      if (ok && typeof confirmCallback === 'function') {
+        confirmCallback();
+      }
+      confirmCallback = null;
+    }
+
+    // ==================== 전체 UI 동기화 및 렌더링 ====================
+    function renderAll() {
+      syncHeaderAndControls();
+      populateSubjectSelect();
+      renderExamPopover();
+      renderCalendar();
+      renderSubjectBoard();
+    }
+
+    function syncHeaderAndControls() {
+      const s = state.settings;
+
+      // 상단 일정 추가 바 접기/펼치기
+      const addBar = document.getElementById('examAddBar');
+      const toggleBtn = document.getElementById('toggleAddBarBtn');
+      addBar.classList.toggle('hidden', !s.showAddBar);
+      toggleBtn.textContent = s.showAddBar ? '일정 추가창 접기 ▲' : '일정 추가창 펼치기 ▼';
+
+      // 기간 보기 세그먼트 버튼
+      document.querySelectorAll('[data-span-btn]').forEach(btn => {
+        const active = btn.getAttribute('data-span-btn') === s.viewSpan;
+        btn.className = active
+          ? 'px-2 py-0.5 rounded-[4px] bg-white font-bold text-slate-800 shadow-2xs transition'
+          : 'px-2 py-0.5 rounded-[4px] text-slate-500 hover:text-slate-800 transition';
+      });
+
+      const isMonth = s.viewSpan === 'month';
+      document.getElementById('jumpPrevSpanBtn').classList.toggle('hidden', isMonth);
+      document.getElementById('jumpNextSpanBtn').classList.toggle('hidden', isMonth);
+      document.getElementById('anchorDatePicker').value = s.anchorDate;
+
+      // 배정 방식 버튼
+      const copyBtn = document.getElementById('modeCopyBtn');
+      const moveBtn = document.getElementById('modeMoveBtn');
+      if (s.assignMode === 'copy') {
+        copyBtn.className = 'px-2 py-0.5 rounded-[4px] bg-white font-semibold text-slate-800 shadow-2xs';
+        moveBtn.className = 'px-2 py-0.5 rounded-[4px] text-slate-500 hover:text-slate-700';
+      } else {
+        moveBtn.className = 'px-2 py-0.5 rounded-[4px] bg-white font-semibold text-slate-800 shadow-2xs';
+        copyBtn.className = 'px-2 py-0.5 rounded-[4px] text-slate-500 hover:text-slate-700';
+      }
+      document.getElementById('includeSubjNameChk').checked = !!s.includeSubjectName;
+
+      // 클릭 배정 안내 바
+      const banner = document.getElementById('assignModeBanner');
+      if (quickAssignTask) {
+        const subj = getSubject(quickAssignTask.subjectId);
+        banner.classList.remove('hidden');
+        document.getElementById('assignModeText').textContent =
+          `${subj ? '[' + subj.name + '] ' : ''}${quickAssignTask.text}`;
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // 좌우 창 너비 반영 (데스크톱 기본 64% : 36%)
+      if (window.innerWidth >= 1024) {
+        const lw = Math.min(78, Math.max(35, s.leftWidthPercent || 60));
+        document.getElementById('leftPane').style.width = `${lw}%`;
+        document.getElementById('rightPane').style.width = `${100 - lw}%`;
+      } else {
+        document.getElementById('leftPane').style.width = '100%';
+        document.getElementById('rightPane').style.width = '100%';
+      }
+    }
+
+    function populateSubjectSelect() {
+      const sel = document.getElementById('barExamSubject');
+      const prev = sel.value;
+      sel.innerHTML = `<option value="">일반</option>` +
+        state.subjects.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+      if (state.subjects.some(s => s.id === prev)) sel.value = prev;
+    }
+
+    // ==================== 상단 시험/주요 일정 추가 & D-Day 팝오버 ====================
+    function toggleExamAddBar() {
+      state.settings.showAddBar = !state.settings.showAddBar;
+      saveState();
+      syncHeaderAndControls();
+    }
+
+    function onExamSubjectSelectChange() {
+      const subjId = document.getElementById('barExamSubject').value;
+      const titleInput = document.getElementById('barExamTitle');
+      if (!titleInput) return;
+      const subj = subjId ? getSubject(subjId) : null;
+      titleInput.placeholder = subj
+        ? `세부 일정명 입력 (예: ${subj.name} 기말고사, 중간고사)`
+        : '세부 일정명 입력 (예: 기말고사, 중간고사, 발표)';
+    }
+
+    function handleAddExamBarSubmit(e) {
+      e.preventDefault();
+      const date = document.getElementById('barExamDate').value;
+      const subjectId = document.getElementById('barExamSubject').value;
+      const rawText = document.getElementById('barExamTitle').value.trim();
+      if (!date || !rawText) return;
+
+      const subjObj = subjectId ? getSubject(subjectId) : null;
+      const finalTitle = (subjObj && !rawText.startsWith(subjObj.name))
+        ? `${subjObj.name} ${rawText}`
+        : rawText;
+
+      if (!state.calendarByDate[date]) state.calendarByDate[date] = [];
+      const list = state.calendarByDate[date];
+      let insertIdx = 0;
+      while (insertIdx < list.length && list[insertIdx].kind === 'exam') {
+        insertIdx++;
+      }
+      list.splice(insertIdx, 0, {
+        id: uid('ci'),
+        kind: 'exam',
+        category: subjObj ? subjObj.name : '일반',
+        text: finalTitle,
+        subjectId: subjectId || '',
+        subjectColor: subjObj ? (subjObj.color || 'none') : 'none',
+        subjectName: subjObj ? subjObj.name : '',
+        sourceTaskId: null,
+        done: false
+      });
+
+      document.getElementById('barExamTitle').value = '';
+      ensureDateVisible(date);
+      saveState(true);
+      renderAll();
+      flashDateCell(date);
+      showToast(`${date.slice(5).replace('-', '.')}에 '${finalTitle}' 일정이 추가되었습니다.`);
+    }
+
+    function toggleExamPopover(e) {
+      e.stopPropagation();
+      document.getElementById('examPopoverPanel').classList.toggle('hidden');
+    }
+
+    function renderExamPopover() {
+      const today = todayYMD();
+      const upcomingExams = collectAllExams().filter(ex => ex.date >= today);
+      const badgeEl = document.getElementById('examCountBadge');
+      const listEl = document.getElementById('examPopoverList');
+
+      if (upcomingExams.length === 0) {
+        badgeEl.classList.add('hidden');
+        listEl.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">남은 시험·주요 일정이 없습니다.</p>`;
+        return;
+      }
+
+      badgeEl.classList.remove('hidden');
+      badgeEl.textContent = getDdayLabel(upcomingExams[0].date);
+
+      listEl.innerHTML = upcomingExams.map(ex => {
+        const { pal: subjPal } = resolveCalendarItemSubjectMeta(ex);
+        const pal = subjPal ? subjPal : { bg: '#ffedf2', border: '#ffc7d6', text: '#872d48' };
+        const dday = getDdayLabel(ex.date);
+        return `
+          <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[5px] hover:bg-slate-50 border border-slate-100 text-xs">
+            <button
+              type="button"
+              onclick="jumpToExamDate('${ex.date}')"
+              class="flex items-center gap-2 min-w-0 flex-1 text-left"
+            >
+              <span
+                class="px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold shrink-0 border"
+                style="background:${pal.bg}; border-color:${pal.border}; color:${pal.text};"
+              >${dday}</span>
+              <span class="text-slate-400 font-mono text-[11px] shrink-0">${ex.date.slice(5).replace('-', '.')}</span>
+              <span class="font-semibold text-slate-800 truncate">${esc(ex.text)}</span>
+            </button>
+            <button
+              type="button"
+              onclick="deleteCalendarItem('${ex.date}', '${ex.id}')"
+              class="text-slate-400 hover:text-rose-600 px-1 shrink-0"
+              title="일정 삭제"
+            >×</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function jumpToExamDate(ymd) {
+      document.getElementById('examPopoverPanel').classList.add('hidden');
+      ensureDateVisible(ymd);
+      saveState();
+      renderAll();
+      flashDateCell(ymd);
+    }
+
+    // ==================== 왼쪽 창: 달력 뷰 (1주~5주 & 월간) ====================
+    function setViewSpan(span) {
+      state.settings.viewSpan = span;
+      saveState();
+      renderAll();
+    }
+
+    function navigateCalendar(dir, jumpFullSpan) {
+      const s = state.settings;
+      const cur = parseYMD(s.anchorDate);
+
+      if (s.viewSpan === 'month') {
+        const nextMonth = new Date(cur.getFullYear(), cur.getMonth() + dir, 1);
+        s.anchorDate = formatYMD(nextMonth);
+      } else {
+        const weeks = parseInt(s.viewSpan, 10) || 4;
+        const stepDays = jumpFullSpan ? dir * weeks * 7 : dir * 7;
+        s.anchorDate = formatYMD(addDays(getMonday(cur), stepDays));
+      }
+      saveState();
+      renderAll();
+    }
+
+    function onAnchorDateChange(val) {
+      if (!val) return;
+      state.settings.anchorDate = val;
+      saveState();
+      renderAll();
+    }
+
+    function goToday() {
+      state.settings.anchorDate = todayYMD();
+      saveState();
+      renderAll();
+    }
+
+    function goSamplePeriod() {
+      state.settings.viewSpan = '4w';
+      state.settings.anchorDate = '2026-11-23';
+      saveState();
+      renderAll();
+    }
+
+    function ensureDateVisible(ymd) {
+      const s = state.settings;
+      const target = parseYMD(ymd);
+      if (s.viewSpan === 'month') {
+        const cur = parseYMD(s.anchorDate);
+        if (cur.getFullYear() !== target.getFullYear() || cur.getMonth() !== target.getMonth()) {
+          s.anchorDate = ymd;
+        }
+      } else {
+        const weeks = parseInt(s.viewSpan, 10) || 4;
+        const start = getMonday(parseYMD(s.anchorDate));
+        const end = addDays(start, weeks * 7 - 1);
+        if (target < start || target > end) {
+          s.anchorDate = formatYMD(getMonday(target));
+        }
+      }
+    }
+
+    function flashDateCell(ymd) {
+      setTimeout(() => {
+        const cell = document.querySelector(`[data-cal-date="${ymd}"]`);
+        if (cell) {
+          cell.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          cell.classList.remove('cell-flash');
+          void cell.offsetWidth;
+          cell.classList.add('cell-flash');
+        }
+      }, 40);
+    }
+
+    function computeCalendarCells() {
+      const s = state.settings;
+      const anchor = parseYMD(s.anchorDate);
+      const cells = [];
+
+      if (s.viewSpan === 'month') {
+        const y = anchor.getFullYear();
+        const m = anchor.getMonth();
+        const first = new Date(y, m, 1);
+        const last = new Date(y, m + 1, 0);
+        const startMon = getMonday(first);
+        const endDow = last.getDay();
+        const padAfter = endDow === 0 ? 0 : 7 - endDow;
+        const endSun = addDays(last, padAfter);
+
+        let d = new Date(startMon);
+        while (d <= endSun) {
+          cells.push({
+            date: new Date(d),
+            ymd: formatYMD(d),
+            inScope: d.getMonth() === m
+          });
+          d = addDays(d, 1);
+        }
+        return {
+          cells,
+          numRows: Math.ceil(cells.length / 7),
+          periodLabel: `${y}년 ${m + 1}월`
+        };
+      } else {
+        const weeks = parseInt(s.viewSpan, 10) || 4;
+        const startMon = getMonday(anchor);
+        const total = weeks * 7;
+        for (let i = 0; i < total; i++) {
+          const d = addDays(startMon, i);
+          cells.push({ date: d, ymd: formatYMD(d), inScope: true });
+        }
+        const firstYmd = cells[0].ymd.replace(/-/g, '.');
+        const lastD = cells[cells.length - 1].date;
+        const lastStr = cells[0].date.getFullYear() === lastD.getFullYear()
+          ? `${String(lastD.getMonth() + 1).padStart(2, '0')}.${String(lastD.getDate()).padStart(2, '0')}`
+          : formatYMD(lastD).replace(/-/g, '.');
+        return {
+          cells,
+          numRows: weeks,
+          periodLabel: `${firstYmd} ~ ${lastStr} (${weeks}주)`
+        };
+      }
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById('calendarGrid');
+      const { cells, numRows, periodLabel } = computeCalendarCells();
+
+      // 달력 바, 최상단 헤더 바, 인쇄 전용 타이틀의 표시 기간 동기화
+      document.getElementById('calendarPeriodText').textContent = periodLabel;
+      const headerPeriodEl = document.getElementById('headerPeriodText');
+      if (headerPeriodEl) headerPeriodEl.textContent = periodLabel;
+      const printPeriodEl = document.getElementById('printPeriodText');
+      if (printPeriodEl) printPeriodEl.textContent = `(${periodLabel})`;
+
+      // 주간 수에 따른 화면 및 인쇄용 행 정보 세팅
+      grid.setAttribute('data-rows', String(numRows));
+      const minRowPx = numRows === 1 ? 260 : numRows === 2 ? 175 : numRows === 3 ? 135 : 112;
+      grid.style.gridTemplateRows = `repeat(${numRows}, minmax(${minRowPx}px, 1fr))`;
+
+      const today = todayYMD();
+
+      grid.innerHTML = cells.map(({ date, ymd, inScope }) => {
+        const m = date.getMonth() + 1;
+        const d = date.getDate();
+        const dow = date.getDay();
+        const isToday = ymd === today;
+        const dateLabel = `${m}.${d}`;
+
+        const numColor = !inScope
+          ? 'text-slate-300'
+          : dow === 0
+            ? 'text-rose-600'
+            : dow === 6
+              ? 'text-blue-600'
+              : 'text-slate-700';
+
+        const items = state.calendarByDate[ymd] || [];
+        const outsideCls = !inScope ? 'outside-month' : '';
+        const assignCls = quickAssignTask ? 'assign-mode-cell' : '';
+
+        return `
+          <div
+            data-cal-date="${ymd}"
+            onclick="handleCellClick(event, '${ymd}')"
+            ondragover="handleCellDragOver(event)"
+            ondragleave="handleCellDragLeave(event)"
+            ondrop="handleCellDrop(event, '${ymd}')"
+            class="cal-cell group ${outsideCls} ${assignCls}"
+          >
+            <!-- 날짜 상단 헤더 -->
+            <div class="flex items-center justify-between mb-0.5 shrink-0">
+              <div class="flex items-center gap-1">
+                <span class="text-[11.5px] font-semibold ${numColor}">${dateLabel}</span>
+                ${isToday ? `<span class="no-print px-1 py-0.2 rounded-[3px] bg-blue-100 text-blue-700 text-[9.5px] font-bold">오늘</span>` : ''}
+              </div>
+              <button
+                type="button"
+                onclick="event.stopPropagation(); openInlineCellAdd('${ymd}')"
+                class="no-print opacity-0 group-hover:opacity-100 focus:opacity-100 w-4 h-4 rounded-[3px] hover:bg-slate-200/70 text-slate-500 text-xs leading-none flex items-center justify-center transition"
+                title="${dateLabel} 일정 직접 추가"
+              >+</button>
+            </div>
+
+            <!-- 날짜 내 일정 목록 -->
+            <div class="flex flex-col gap-[2px] flex-1">
+              ${items.map(item => renderCalendarItem(ymd, item)).join('')}
+
+              ${inlineAddCellDate === ymd ? `
+                <form onsubmit="submitInlineCellAdd(event, '${ymd}')" onclick="event.stopPropagation()" class="no-print mt-0.5">
+                  <input
+                    id="inlineCellAddInput"
+                    type="text"
+                    placeholder="일정 입력 후 Enter"
+                    class="w-full px-1.5 py-0.5 text-[11px] rounded-[4px] border border-blue-400 bg-white text-slate-800 focus:outline-none select-text"
+                    onkeydown="if(event.key==='Escape'){inlineAddCellDate=null;renderCalendar();}"
+                    onblur="closeInlineCellAddOnBlur(this.value, '${ymd}')"
+                  />
+                </form>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (editingCalItemId) {
+        const editEl = document.getElementById(`cal_edit_${editingCalItemId}`);
+        if (editEl) {
+          editEl.focus();
+          editEl.setSelectionRange(editEl.value.length, editEl.value.length);
+        }
+      }
+
+      if (inlineAddCellDate) {
+        const addEl = document.getElementById('inlineCellAddInput');
+        if (addEl) addEl.focus();
+      }
+    }
+
+    function renderCalendarItem(ymd, item) {
+      const { name: subjName, pal } = resolveCalendarItemSubjectMeta(item);
+
+      if (editingCalItemId === item.id) {
+        return `
+          <div onclick="event.stopPropagation()" class="no-print p-0.5 rounded-[4px] bg-white border border-blue-500 shadow-2xs">
+            <textarea
+              id="cal_edit_${item.id}"
+              rows="2"
+              class="w-full text-[11.5px] text-slate-800 bg-white focus:outline-none resize-none leading-snug select-text"
+              onkeydown="handleCalItemEditKey(event, '${ymd}', '${item.id}')"
+              onblur="saveCalItemEdit('${ymd}', '${item.id}', this.value)"
+            >${esc(item.text)}</textarea>
+          </div>
+        `;
+      }
+
+      // 1) 시험 / 주요 일정 강조 배지 (무색상 과목일 때는 깔끔한 무채색 배지로 표시)
+      if (item.kind === 'exam') {
+        const badgePal = pal
+          ? (pal.isNone
+              ? { bg: '#f8fafc', border: '#cbd5e1', text: '#1e293b', dot: '#64748b' }
+              : pal)
+          : { bg: '#ffedf2', border: '#ffc7d6', text: '#872d48', dot: '#d95b80' };
+
+        return `
+          <div
+            draggable="true"
+            data-cal-item-id="${item.id}"
+            ondragstart="handleCalItemDragStart(event, '${ymd}', '${item.id}')"
+            ondragend="handleDragEnd(event)"
+            ondragover="handleCalItemDragOver(event)"
+            ondragleave="handleCalItemDragLeave(event)"
+            ondrop="handleCalItemDrop(event, '${ymd}', '${item.id}')"
+            onclick="event.stopPropagation()"
+            class="cal-item-row group/item flex items-start justify-between gap-1 px-1.5 py-0.5 rounded-[4px] border text-[11.5px] font-bold leading-snug cursor-grab active:cursor-grabbing"
+            style="background-color:${badgePal.bg}; border-color:${badgePal.border}; border-left-width:3px; border-left-color:${badgePal.dot}; color:${badgePal.text};"
+            title="드래그하여 날짜·순서 이동 / 클릭하여 수정"
+          >
+            <div class="flex items-start gap-1 min-w-0 flex-1">
+              <span class="no-print opacity-0 group-hover/item:opacity-60 text-[10px] select-none shrink-0 mt-[1px]">⋮⋮</span>
+              <span
+                onclick="startCalItemEdit('${item.id}')"
+                class="break-words cursor-text flex-1 ${item.done ? 'line-through opacity-60' : ''}"
+              >${esc(item.text)}</span>
+            </div>
+            <button
+              type="button"
+              onclick="deleteCalendarItem('${ymd}', '${item.id}')"
+              class="no-print opacity-0 group-hover/item:opacity-100 text-[11px] leading-none px-0.5 hover:opacity-100 shrink-0"
+              title="삭제"
+            >×</button>
+          </div>
+        `;
+      }
+
+      // 2) 일반 학습 계획 항목 (색상 선택 안 함 과목은 색상 점 생략)
+      return `
+        <div
+          draggable="true"
+          data-cal-item-id="${item.id}"
+          ondragstart="handleCalItemDragStart(event, '${ymd}', '${item.id}')"
+          ondragend="handleDragEnd(event)"
+          ondragover="handleCalItemDragOver(event)"
+          ondragleave="handleCalItemDragLeave(event)"
+          ondrop="handleCalItemDrop(event, '${ymd}', '${item.id}')"
+          onclick="event.stopPropagation()"
+          class="cal-item-row group/item flex items-start gap-1 px-0.5 py-[1.5px] hover:bg-slate-100/85 text-[11.5px] leading-[1.35] cursor-grab active:cursor-grabbing"
+          title="드래그하여 날짜·순서 이동 / 텍스트 클릭 시 수정"
+        >
+          <span class="no-print opacity-0 group-hover/item:opacity-50 text-[9px] text-slate-400 select-none shrink-0 mt-[2px]">⋮⋮</span>
+
+          <button
+            type="button"
+            onclick="toggleCalItemDone('${ymd}', '${item.id}')"
+            class="shrink-0 text-[11px] font-semibold w-2.5 text-left ${item.done ? 'text-blue-600' : 'text-slate-600 hover:text-slate-900'}"
+            title="완료 취소선 토글"
+          >${item.done ? '✓' : '-'}</button>
+
+          ${pal && !pal.isNone ? `<span class="no-print w-1.5 h-1.5 rounded-full shrink-0 mt-[5px]" style="background-color:${pal.dot};" title="${esc(subjName)}"></span>` : ''}
+
+          <span
+            onclick="startCalItemEdit('${item.id}')"
+            class="flex-1 break-words cursor-text ${item.done ? 'line-through text-slate-400' : 'text-slate-800'}"
+          >${esc(item.text)}</span>
+
+          <button
+            type="button"
+            onclick="deleteCalendarItem('${ymd}', '${item.id}')"
+            class="no-print opacity-0 group-hover/item:opacity-100 text-slate-400 hover:text-rose-600 text-xs leading-none px-0.5 shrink-0"
+            title="일정 삭제"
+          >×</button>
+        </div>
+      `;
+    }
+
+    // 셀 클릭 배정 & 인라인 추가/수정 핸들러
+    function handleCellClick(e, ymd) {
+      if (quickAssignTask) {
+        assignSubjectTaskToDate(quickAssignTask.subjectId, quickAssignTask.taskId, ymd);
+      }
+    }
+
+    function openInlineCellAdd(ymd) {
+      inlineAddCellDate = ymd;
+      renderCalendar();
+    }
+
+    function submitInlineCellAdd(e, ymd) {
+      e.preventDefault();
+      const inp = document.getElementById('inlineCellAddInput');
+      const val = inp ? inp.value.trim() : '';
+      if (val) {
+        if (!state.calendarByDate[ymd]) state.calendarByDate[ymd] = [];
+        state.calendarByDate[ymd].push({
+          id: uid('ci'),
+          kind: 'plan',
+          text: val,
+          subjectId: '',
+          sourceTaskId: null,
+          done: false
+        });
+        saveState();
+      }
+      inlineAddCellDate = null;
+      renderAll();
+    }
+
+    function closeInlineCellAddOnBlur(val, ymd) {
+      const trimmed = val.trim();
+      if (trimmed && inlineAddCellDate === ymd) {
+        if (!state.calendarByDate[ymd]) state.calendarByDate[ymd] = [];
+        state.calendarByDate[ymd].push({
+          id: uid('ci'),
+          kind: 'plan',
+          text: trimmed,
+          subjectId: '',
+          sourceTaskId: null,
+          done: false
+        });
+        saveState();
+      }
+      inlineAddCellDate = null;
+      renderAll();
+    }
+
+    function startCalItemEdit(itemId) {
+      editingCalItemId = itemId;
+      renderCalendar();
+    }
+
+    function handleCalItemEditKey(e, ymd, itemId) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        saveCalItemEdit(ymd, itemId, e.target.value);
+      } else if (e.key === 'Escape') {
+        editingCalItemId = null;
+        renderCalendar();
+      }
+    }
+
+    function saveCalItemEdit(ymd, itemId, newVal) {
+      if (editingCalItemId !== itemId) return;
+      editingCalItemId = null;
+      const trimmed = newVal.trim();
+      const list = state.calendarByDate[ymd] || [];
+      const item = list.find(x => x.id === itemId);
+      if (item && trimmed) {
+        item.text = trimmed;
+        saveState();
+      }
+      renderAll();
+    }
+
+    function toggleCalItemDone(ymd, itemId) {
+      const list = state.calendarByDate[ymd] || [];
+      const item = list.find(x => x.id === itemId);
+      if (item) {
+        item.done = !item.done;
+        saveState();
+        renderCalendar();
+      }
+    }
+
+    function deleteCalendarItem(ymd, itemId) {
+      const list = state.calendarByDate[ymd];
+      if (!list) return;
+      state.calendarByDate[ymd] = list.filter(x => x.id !== itemId);
+      if (state.calendarByDate[ymd].length === 0) {
+        delete state.calendarByDate[ymd];
+      }
+      saveState();
+      // 삭제 즉시 전체 재렌더링하여 과목별 할 일의 배정 카운트 실시간 차감
+      renderAll();
+    }
+
+    // ==================== 오른쪽 창: 3열 과목별 학습 계획 보드 ====================
+    function setAssignMode(mode) {
+      state.settings.assignMode = mode;
+      saveState();
+      syncHeaderAndControls();
+    }
+
+    function toggleIncludeSubjectName(checked) {
+      state.settings.includeSubjectName = checked;
+      saveState();
+    }
+
+    function renderSubjectBoard() {
+      const grid = document.getElementById('subjectGrid');
+      const taskCountMap = buildTaskCountMap(); // 현재 달력에 존재하는 sourceTaskId 실시간 집계
+
+      if (state.subjects.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full border border-dashed border-[#cbd7d0] rounded-[12px] bg-white p-8 text-center space-y-1.5 my-2">
+            <p class="text-xs font-bold text-[#374151]">등록된 과목 카드가 없습니다</p>
+            <p class="text-[11px] text-[#6b7280]">우측 상단의 [+ 과목 추가] 버튼을 눌러 과목별 학습 계획 틀을 구성해 보세요.</p>
+          </div>
+        `;
+        return;
+      }
+      grid.innerHTML = state.subjects.map(subj => {
+        const pal = getPalette(subj.color);
+
+        const titleHtml = editingSubjTitleId === subj.id
+          ? `<input
+               id="subj_title_inp_${subj.id}"
+               type="text"
+               value="${esc(subj.name)}"
+               class="w-full px-1.5 py-0.5 text-xs font-bold bg-white border border-blue-500 rounded-[4px] text-slate-800 focus:outline-none select-text"
+               onkeydown="if(event.key==='Enter'){saveSubjTitle('${subj.id}',this.value)}else if(event.key==='Escape'){editingSubjTitleId=null;renderSubjectBoard();}"
+               onblur="saveSubjTitle('${subj.id}',this.value)"
+             />`
+          : `<h3
+               onclick="startSubjTitleEdit('${subj.id}')"
+               class="text-[12.5px] font-bold truncate cursor-text"
+               style="color:${pal.text};"
+               title="클릭하여 과목명 수정"
+             >${esc(subj.name)}</h3>`;
+
+        const dotBtnStyle = pal.isNone
+          ? 'background-color:#ffffff; border:1.5px solid #cbd5e1;'
+          : `background-color:${pal.dot};`;
+
+        return `
+          <div
+            data-subject-card-id="${subj.id}"
+            draggable="true"
+            onmousedown="handleSubjCardMouseDown(event, this)"
+            ondragstart="handleSubjBoardDragStart(event, '${subj.id}')"
+            ondragend="handleDragEnd(event)"
+            class="subject-card group/card"
+            ondragover="handleSubjectCardDragOver(event)"
+            ondragleave="handleSubjectCardDragLeave(event)"
+            ondrop="handleSubjectCardDrop(event, '${subj.id}')"
+          >
+            <!-- 헤더 (무색상일 때 깨끗한 흰색 헤더 및 테두리 적용 / 드래그하여 보드 배열 가능) -->
+            <div
+              class="px-2.5 py-1.5 border-b flex items-center justify-between gap-1 shrink-0 cursor-grab active:cursor-grabbing"
+              style="background-color:${pal.headerBg || pal.bg}; border-color:${pal.headerBorder || pal.border};"
+              title="드래그하여 과목 보드 순서 이동"
+            >
+              <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                <span
+                  class="opacity-40 group-hover/card:opacity-80 text-[10px] select-none shrink-0"
+                  style="color:${pal.text};"
+                >⋮⋮</span>
+                <button
+                  type="button"
+                  onclick="openSubjectModal('${subj.id}')"
+                  class="w-2.5 h-2.5 rounded-full shrink-0 hover:scale-125 transition"
+                  style="${dotBtnStyle}"
+                  title="색상 및 메모 편집"
+                ></button>
+                ${titleHtml}
+              </div>
+              <button
+                type="button"
+                onclick="confirmDeleteSubject('${subj.id}')"
+                class="text-xs px-1 opacity-60 hover:opacity-100 transition"
+                style="color:${pal.text};"
+                title="과목 삭제"
+              >×</button>
+            </div>
+
+            <!-- 세부 계획 리스트 & 하단 메모/추가 -->
+            <div class="p-2 flex-1 flex flex-col justify-between gap-2">
+              <div class="space-y-0.5">
+                ${subj.tasks.length === 0
+                  ? `<p class="text-[11px] text-slate-400 py-2 text-center">계획을 추가해 보세요</p>`
+                  : subj.tasks.map(task => renderSubjectTaskItem(subj, task, pal, taskCountMap[task.id] || 0)).join('')
+                }
+              </div>
+
+              <div class="space-y-1.5 pt-1.5 border-t border-slate-100">
+                ${renderSubjectMemo(subj, pal)}
+
+                <form onsubmit="handleAddSubjectTask(event, '${subj.id}')" class="flex items-center gap-1">
+                  <input
+                    type="text"
+                    placeholder="+ 세부 계획 추가"
+                    class="w-full h-[24px] px-2 text-[11px] rounded-[4px] border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-400 select-text"
+                  />
+                  <button
+                    type="submit"
+                    class="h-[24px] px-2 rounded-[4px] text-[11px] font-semibold shrink-0 border transition"
+                    style="background-color:${pal.bg}; border-color:${pal.border}; color:${pal.text};"
+                  >추가</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (editingSubjTitleId) {
+        const el = document.getElementById(`subj_title_inp_${editingSubjTitleId}`);
+        if (el) { el.focus(); el.select(); }
+      }
+      if (editingSubjTaskId) {
+        const el = document.getElementById(`subj_task_inp_${editingSubjTaskId}`);
+        if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      }
+      if (editingSubjMemoId) {
+        const el = document.getElementById(`subj_memo_inp_${editingSubjMemoId}`);
+        if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      }
+    }
+
+    function renderSubjectTaskItem(subj, task, pal, assignedCount) {
+      const isAssignSelected = quickAssignTask && quickAssignTask.taskId === task.id;
+
+      if (editingSubjTaskId === task.id) {
+        return `
+          <div class="p-0.5 rounded-[4px] border border-blue-500 bg-white">
+            <input
+              id="subj_task_inp_${task.id}"
+              type="text"
+              value="${esc(task.text)}"
+              class="w-full px-1 text-[11.5px] text-slate-800 focus:outline-none select-text"
+              onkeydown="if(event.key==='Enter'){saveSubjTaskEdit('${subj.id}','${task.id}',this.value)}else if(event.key==='Escape'){editingSubjTaskId=null;renderSubjectBoard();}"
+              onblur="saveSubjTaskEdit('${subj.id}','${task.id}',this.value)"
+            />
+          </div>
+        `;
+      }
+
+      return `
+        <div
+          draggable="true"
+          ondragstart="handleSubjTaskDragStart(event, '${subj.id}', '${task.id}')"
+          ondragend="handleDragEnd(event)"
+          class="group/stask flex items-start justify-between gap-1 px-1.5 py-1 rounded-[4px] border text-[11.5px] leading-snug cursor-grab active:cursor-grabbing transition ${
+            isAssignSelected
+              ? 'bg-[#eef7e8] border-[#a5d68d]'
+              : 'border-transparent hover:bg-slate-50 hover:border-slate-200'
+          }"
+        >
+          <div class="flex items-start gap-1.5 min-w-0 flex-1">
+            <span class="text-slate-400 select-none shrink-0">-</span>
+            <span
+              onclick="startSubjTaskEdit('${task.id}')"
+              style="word-break: keep-all; overflow-wrap: break-word;"
+              class="text-slate-800 cursor-text flex-1 leading-[1.45]"
+              title="클릭하여 텍스트 수정 / 왼쪽 달력으로 드래그 배정"
+            >${esc(task.text)}</span>
+          </div>
+
+          <div class="flex items-center gap-1 shrink-0 ml-1">
+            <!-- 실시간 계산된 달력 배정 횟수 배지 (0개면 자동 숨김) -->
+            ${assignedCount > 0 ? `
+              <span
+                class="px-1.5 py-0.2 rounded-[4px] text-[10px] font-bold border"
+                style="background-color:${pal.bg}; border-color:${pal.border}; color:${pal.text};"
+                title="현재 달력에 배정된 일정 개수: ${assignedCount}개 (달력에서 삭제 시 자동 차감)"
+              >${assignedCount}</span>
+            ` : ''}
+
+            <button
+              type="button"
+              onclick="toggleQuickAssign('${subj.id}', '${task.id}')"
+              class="${
+                isAssignSelected
+                  ? 'inline-flex bg-[#365e22] text-white border-[#365e22]'
+                  : 'hidden group-hover/stask:inline-flex bg-white border-slate-300 text-slate-600 hover:bg-slate-100'
+              } px-1.5 py-0.2 rounded-[4px] text-[10px] font-semibold border transition"
+              title="클릭 후 달력 날짜를 클릭하여 배정"
+            >배정</button>
+
+            <button
+              type="button"
+              onclick="deleteSubjectTask('${subj.id}', '${task.id}')"
+              class="hidden group-hover/stask:inline-flex text-slate-400 hover:text-rose-600 px-0.5 text-xs leading-none"
+              title="계획 삭제"
+            >×</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSubjectMemo(subj, pal) {
+      if (editingSubjMemoId === subj.id) {
+        return `
+          <textarea
+            id="subj_memo_inp_${subj.id}"
+            rows="3"
+            placeholder="학습 순서·범위 메모 입력"
+            class="w-full p-1.5 text-[11px] rounded-[4px] border border-blue-500 bg-white text-slate-700 focus:outline-none resize-none leading-snug select-text"
+            onkeydown="if(event.key==='Escape'){editingSubjMemoId=null;renderSubjectBoard();}"
+            onblur="saveSubjMemo('${subj.id}', this.value)"
+          >${esc(subj.memo || '')}</textarea>
+        `;
+      }
+
+      if (subj.memo) {
+        return `
+          <div
+            onclick="startSubjMemoEdit('${subj.id}')"
+            class="p-1.5 rounded-[4px] border text-[11px] text-slate-700 whitespace-pre-line leading-snug cursor-text hover:brightness-98"
+            style="background-color:${pal.bg}66; border-color:${pal.border};"
+            title="클릭하여 메모 편집"
+          >${esc(subj.memo)}</div>
+        `;
+      }
+
+      return `
+        <button
+          type="button"
+          onclick="startSubjMemoEdit('${subj.id}')"
+          class="text-[10.5px] text-slate-400 hover:text-slate-600 text-left px-0.5"
+        >+ 루틴/범위 메모 작성</button>
+      `;
+    }
+
+    // 과목 인라인 편집 & 추가/삭제
+    function startSubjTitleEdit(subjId) { editingSubjTitleId = subjId; renderSubjectBoard(); }
+    function saveSubjTitle(subjId, val) {
+      if (editingSubjTitleId !== subjId) return;
+      editingSubjTitleId = null;
+      const subj = getSubject(subjId);
+      if (subj && val.trim()) {
+        subj.name = val.trim();
+        syncSubjectSnapshotToCalendar(subj);
+        saveState();
+      }
+      renderAll();
+    }
+
+    function startSubjTaskEdit(taskId) { editingSubjTaskId = taskId; renderSubjectBoard(); }
+    function saveSubjTaskEdit(subjId, taskId, val) {
+      if (editingSubjTaskId !== taskId) return;
+      editingSubjTaskId = null;
+      const subj = getSubject(subjId);
+      if (subj && val.trim()) {
+        const t = subj.tasks.find(x => x.id === taskId);
+        if (t) t.text = val.trim();
+        saveState();
+      }
+      renderSubjectBoard();
+    }
+
+    function startSubjMemoEdit(subjId) { editingSubjMemoId = subjId; renderSubjectBoard(); }
+    function saveSubjMemo(subjId, val) {
+      if (editingSubjMemoId !== subjId) return;
+      editingSubjMemoId = null;
+      const subj = getSubject(subjId);
+      if (subj) { subj.memo = val.trim(); saveState(); }
+      renderSubjectBoard();
+    }
+
+    function handleAddSubjectTask(e, subjId) {
+      e.preventDefault();
+      const inp = e.target.querySelector('input');
+      const val = inp.value.trim();
+      if (!val) return;
+      const subj = getSubject(subjId);
+      if (!subj) return;
+      subj.tasks.push({ id: uid('t'), text: val });
+      inp.value = '';
+      saveState();
+      renderSubjectBoard();
+    }
+
+    function deleteSubjectTask(subjId, taskId) {
+      const subj = getSubject(subjId);
+      if (!subj) return;
+      subj.tasks = subj.tasks.filter(t => t.id !== taskId);
+      if (quickAssignTask && quickAssignTask.taskId === taskId) quickAssignTask = null;
+      saveState();
+      renderAll();
+    }
+
+    function confirmDeleteSubject(subjId) {
+      const subj = getSubject(subjId);
+      if (!subj) return;
+      openConfirm(
+        '과목 삭제',
+        `'${subj.name}' 과목 카드를 보드에서 삭제할까요? (달력에 이미 배정된 일정과 앞의 색상은 그대로 유지됩니다)`,
+        () => {
+          syncSubjectSnapshotToCalendar(subj);
+          state.subjects = state.subjects.filter(s => s.id !== subjId);
+          if (quickAssignTask && quickAssignTask.subjectId === subjId) quickAssignTask = null;
+          saveState();
+          renderAll();
+        }
+      );
+    }
+
+    // ==================== 드래그 앤 드롭 (달력 내부 이동·순서 변경 + 좌우 양방향 이동) ====================
+    function buildPlanText(subjName, rawText) {
+      if (!state.settings.includeSubjectName) return rawText;
+      if (rawText.startsWith(subjName)) return rawText;
+      return `${subjName} ${rawText}`;
+    }
+
+    function assignSubjectTaskToDate(subjId, taskId, targetYmd, insertIndex = null) {
+      const subj = getSubject(subjId);
+      if (!subj) return;
+      const task = subj.tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      const newItem = {
+        id: uid('ci'),
+        kind: 'plan',
+        text: buildPlanText(subj.name, task.text),
+        subjectId: subj.id,
+        subjectColor: subj.color || 'none',
+        subjectName: subj.name || '',
+        sourceTaskId: task.id,
+        done: false
+      };
+
+      if (!state.calendarByDate[targetYmd]) state.calendarByDate[targetYmd] = [];
+      if (insertIndex === null || insertIndex < 0 || insertIndex > state.calendarByDate[targetYmd].length) {
+        state.calendarByDate[targetYmd].push(newItem);
+      } else {
+        state.calendarByDate[targetYmd].splice(insertIndex, 0, newItem);
+      }
+
+      if (state.settings.assignMode === 'move') {
+        subj.tasks = subj.tasks.filter(t => t.id !== taskId);
+        if (quickAssignTask && quickAssignTask.taskId === taskId) {
+          quickAssignTask = null;
+        }
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    function toggleQuickAssign(subjId, taskId) {
+      if (quickAssignTask && quickAssignTask.taskId === taskId) {
+        cancelQuickAssign();
+        return;
+      }
+      const subj = getSubject(subjId);
+      if (!subj) return;
+      const task = subj.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      quickAssignTask = { subjectId: subj.id, taskId: task.id, text: task.text };
+      renderAll();
+    }
+
+    function cancelQuickAssign() {
+      quickAssignTask = null;
+      renderAll();
+    }
+
+    function handleSubjCardMouseDown(e, cardEl) {
+      if (e.target.closest('input, textarea, button, select')) {
+        cardEl.setAttribute('draggable', 'false');
+        const restore = () => {
+          cardEl.setAttribute('draggable', 'true');
+          window.removeEventListener('mouseup', restore);
+        };
+        window.addEventListener('mouseup', restore);
+      } else {
+        cardEl.setAttribute('draggable', 'true');
+      }
+    }
+
+    function handleSubjBoardDragStart(e, subjectId) {
+      if (e.target.closest('input, textarea, button, select')) {
+        e.preventDefault();
+        return;
+      }
+      dragPayload = { source: 'subject-board', subjectId };
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', subjectId);
+      const card = e.currentTarget;
+      setTimeout(() => card.classList.add('dragging-card'), 0);
+    }
+
+    function handleSubjTaskDragStart(e, subjectId, taskId) {
+      e.stopPropagation();
+      dragPayload = { source: 'subject', subjectId, taskId };
+      e.dataTransfer.effectAllowed = 'copyMove';
+      e.dataTransfer.setData('text/plain', taskId);
+      setTimeout(() => e.target.classList.add('opacity-40'), 0);
+    }
+
+    function handleCalItemDragStart(e, fromYmd, itemId) {
+      e.stopPropagation();
+      dragPayload = { source: 'calendar', fromYmd, itemId };
+      e.dataTransfer.effectAllowed = 'copyMove';
+      e.dataTransfer.setData('text/plain', itemId);
+      setTimeout(() => e.target.classList.add('dragging'), 0);
+    }
+
+    function clearDropIndicators() {
+      document.querySelectorAll('.drag-over-cell').forEach(el => el.classList.remove('drag-over-cell'));
+      document.querySelectorAll('.drop-before, .drop-after').forEach(el => {
+        el.classList.remove('drop-before', 'drop-after');
+      });
+      document.querySelectorAll('.drag-over-subject, .drop-card-before, .drop-card-after').forEach(el => {
+        el.classList.remove('drag-over-subject', 'drop-card-before', 'drop-card-after');
+      });
+    }
+
+    function handleDragEnd(e) {
+      e.target.classList.remove('dragging', 'opacity-40', 'dragging-card');
+      document.querySelectorAll('.dragging-card').forEach(el => el.classList.remove('dragging-card'));
+      clearDropIndicators();
+      dragPayload = null;
+    }
+
+    function handleCalItemDragOver(e) {
+      if (!dragPayload || dragPayload.source === 'subject-board') return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const row = e.currentTarget;
+      const rect = row.getBoundingClientRect();
+      const isTopHalf = (e.clientY - rect.top) < rect.height / 2;
+
+      clearDropIndicators();
+      row.classList.add(isTopHalf ? 'drop-before' : 'drop-after');
+    }
+
+    function handleCalItemDragLeave(e) {
+      e.currentTarget.classList.remove('drop-before', 'drop-after');
+    }
+
+    function handleCalItemDrop(e, targetYmd, targetItemId) {
+      if (!dragPayload || dragPayload.source === 'subject-board') return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const row = e.currentTarget;
+      const rect = row.getBoundingClientRect();
+      const insertBefore = (e.clientY - rect.top) < rect.height / 2;
+      clearDropIndicators();
+
+      if (!state.calendarByDate[targetYmd]) state.calendarByDate[targetYmd] = [];
+
+      if (dragPayload.source === 'subject') {
+        const targetList = state.calendarByDate[targetYmd];
+        let idx = targetList.findIndex(x => x.id === targetItemId);
+        if (idx === -1) idx = targetList.length;
+        else if (!insertBefore) idx += 1;
+
+        assignSubjectTaskToDate(dragPayload.subjectId, dragPayload.taskId, targetYmd, idx);
+      } else if (dragPayload.source === 'calendar') {
+        const { fromYmd, itemId } = dragPayload;
+        if (fromYmd === targetYmd && itemId === targetItemId && !e.altKey) {
+          dragPayload = null;
+          return;
+        }
+
+        const fromList = state.calendarByDate[fromYmd] || [];
+        const srcIdx = fromList.findIndex(x => x.id === itemId);
+        if (srcIdx === -1) return;
+
+        let movingItem;
+        if (e.altKey) {
+          movingItem = { ...fromList[srcIdx], id: uid('ci') };
+        } else {
+          [movingItem] = fromList.splice(srcIdx, 1);
+          if (fromList.length === 0) delete state.calendarByDate[fromYmd];
+        }
+
+        if (!state.calendarByDate[targetYmd]) state.calendarByDate[targetYmd] = [];
+        const targetList = state.calendarByDate[targetYmd];
+        let destIdx = targetList.findIndex(x => x.id === targetItemId);
+        if (destIdx === -1) destIdx = targetList.length;
+        else if (!insertBefore) destIdx += 1;
+
+        targetList.splice(destIdx, 0, movingItem);
+        saveState();
+        renderAll();
+      }
+      dragPayload = null;
+    }
+
+    function handleCellDragOver(e) {
+      if (!dragPayload || dragPayload.source === 'subject-board') return;
+      e.preventDefault();
+      clearDropIndicators();
+      e.currentTarget.classList.add('drag-over-cell');
+    }
+
+    function handleCellDragLeave(e) {
+      e.currentTarget.classList.remove('drag-over-cell');
+    }
+
+    function handleCellDrop(e, targetYmd) {
+      if (!dragPayload || dragPayload.source === 'subject-board') return;
+      e.preventDefault();
+      clearDropIndicators();
+
+      if (dragPayload.source === 'subject') {
+        assignSubjectTaskToDate(dragPayload.subjectId, dragPayload.taskId, targetYmd);
+      } else if (dragPayload.source === 'calendar') {
+        const { fromYmd, itemId } = dragPayload;
+        const fromList = state.calendarByDate[fromYmd] || [];
+        const srcIdx = fromList.findIndex(x => x.id === itemId);
+        if (srcIdx === -1) return;
+
+        let movingItem;
+        if (e.altKey) {
+          movingItem = { ...fromList[srcIdx], id: uid('ci') };
+        } else {
+          [movingItem] = fromList.splice(srcIdx, 1);
+          if (fromList.length === 0) delete state.calendarByDate[fromYmd];
+        }
+
+        if (!state.calendarByDate[targetYmd]) state.calendarByDate[targetYmd] = [];
+        const destList = state.calendarByDate[targetYmd];
+
+        if (movingItem.kind === 'exam' && fromYmd !== targetYmd) {
+          let exIdx = 0;
+          while (exIdx < destList.length && destList[exIdx].kind === 'exam') exIdx++;
+          destList.splice(exIdx, 0, movingItem);
+        } else {
+          destList.push(movingItem);
+        }
+
+        saveState();
+        renderAll();
+      }
+      dragPayload = null;
+    }
+
+    function handleSubjectCardDragOver(e) {
+      if (!dragPayload) return;
+      if (dragPayload.source === 'subject-board') {
+        const cardSubjId = e.currentTarget.getAttribute('data-subject-card-id');
+        if (cardSubjId === dragPayload.subjectId) return;
+        e.preventDefault();
+        const rect = e.currentTarget.getBoundingClientRect();
+        const isLeftHalf = (e.clientX - rect.left) < rect.width / 2;
+        clearDropIndicators();
+        e.currentTarget.classList.add(isLeftHalf ? 'drop-card-before' : 'drop-card-after');
+        return;
+      }
+      if (dragPayload.source !== 'calendar') return;
+      e.preventDefault();
+      e.currentTarget.classList.add('drag-over-subject');
+    }
+
+    function handleSubjectCardDragLeave(e) {
+      if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget)) return;
+      e.currentTarget.classList.remove('drag-over-subject', 'drop-card-before', 'drop-card-after');
+    }
+
+    function handleSubjectCardDrop(e, targetSubjId) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const insertBefore = (e.clientX - rect.left) < rect.width / 2;
+      clearDropIndicators();
+      if (!dragPayload) return;
+
+      if (dragPayload.source === 'subject-board') {
+        e.preventDefault();
+        const fromSubjId = dragPayload.subjectId;
+        if (fromSubjId === targetSubjId) {
+          dragPayload = null;
+          return;
+        }
+        const fromIdx = state.subjects.findIndex(s => s.id === fromSubjId);
+        if (fromIdx === -1) {
+          dragPayload = null;
+          return;
+        }
+        const [movedSubj] = state.subjects.splice(fromIdx, 1);
+        let toIdx = state.subjects.findIndex(s => s.id === targetSubjId);
+        if (toIdx === -1) {
+          state.subjects.push(movedSubj);
+        } else {
+          if (!insertBefore) toIdx += 1;
+          state.subjects.splice(toIdx, 0, movedSubj);
+        }
+        saveState();
+        renderAll();
+        dragPayload = null;
+        return;
+      }
+
+      if (dragPayload.source !== 'calendar') return;
+      e.preventDefault();
+
+      const { fromYmd, itemId } = dragPayload;
+      const fromList = state.calendarByDate[fromYmd] || [];
+      const srcIdx = fromList.findIndex(x => x.id === itemId);
+      if (srcIdx === -1) return;
+
+      const calItem = fromList[srcIdx];
+      const subj = getSubject(targetSubjId);
+      if (!subj) return;
+
+      let cleanText = calItem.text;
+      if (cleanText.startsWith(subj.name + ' ')) {
+        cleanText = cleanText.slice(subj.name.length + 1).trim();
+      }
+
+      let existingTask = calItem.sourceTaskId
+        ? subj.tasks.find(t => t.id === calItem.sourceTaskId)
+        : subj.tasks.find(t => t.text === cleanText);
+
+      if (!existingTask) {
+        existingTask = { id: uid('t'), text: cleanText };
+        subj.tasks.push(existingTask);
+      }
+
+      fromList.splice(srcIdx, 1);
+      if (fromList.length === 0) delete state.calendarByDate[fromYmd];
+
+      saveState();
+      renderAll();
+      showToast(`'${subj.name}' 과목 계획으로 이동했습니다.`);
+      dragPayload = null;
+    }
+
+    // ==================== 과목 추가/편집 모달 (무색상 기본 & 직접 색상 지정 지원) ====================
+    function renderModalColors() {
+      const isNone = !modalPickedColor || modalPickedColor === 'none';
+      const isCustom = typeof modalPickedColor === 'string' && modalPickedColor.startsWith('#');
+      const pal = getPalette(modalPickedColor);
+
+      // 1) '색상 선택 안 함' 버튼 스타일만 업데이트 (DOM 재생성 없음)
+      const noneBtn = document.getElementById('noneColorBtn');
+      noneBtn.className = isNone
+        ? 'h-8 px-2.5 rounded-[5px] border border-slate-800 ring-2 ring-slate-800 bg-slate-50 text-slate-900 text-xs font-bold flex items-center gap-2 transition'
+        : 'h-8 px-2.5 rounded-[5px] border border-slate-300 bg-white text-slate-700 text-xs font-semibold flex items-center gap-2 transition hover:bg-slate-50';
+
+      // 2) '직접 색상 정하기' 고정 엘리먼트 스타일만 업데이트 (컬러 피커 창 닫힘 방지)
+      const customWrap = document.getElementById('customColorWrap');
+      const customHex = document.getElementById('customColorHex');
+      customWrap.className = isCustom
+        ? 'h-8 px-2.5 rounded-[5px] border border-slate-800 ring-2 ring-slate-800 bg-white text-slate-900 text-xs font-bold flex items-center justify-between gap-1.5 cursor-pointer transition'
+        : 'h-8 px-2.5 rounded-[5px] border border-slate-300 bg-white text-slate-700 text-xs font-semibold flex items-center justify-between gap-1.5 cursor-pointer transition hover:bg-slate-50';
+      customHex.textContent = isCustom ? modalPickedColor.toUpperCase() : '';
+
+      // 상단 선택 상태 라벨 업데이트
+      const statusEl = document.getElementById('modalColorStatusText');
+      if (statusEl) {
+        statusEl.textContent = isNone
+          ? '색상 없음'
+          : isCustom
+            ? `직접 지정 (${modalPickedColor.toUpperCase()})`
+            : pal.label;
+      }
+
+      // 3) 기본 파스텔 프리셋 8종 그리드 (이미 선택된 프리셋 재클릭 시 'none'으로 해제)
+      const wrap = document.getElementById('modalColorGrid');
+      wrap.innerHTML = PASTEL_PALETTE.map(p => {
+        const active = p.key === modalPickedColor;
+        return `
+          <button
+            type="button"
+            onclick="toggleModalPresetColor('${p.key}')"
+            class="px-2 py-1.5 rounded-[5px] border text-[11px] font-semibold flex items-center gap-1.5 transition ${
+              active ? 'ring-2 ring-slate-800' : 'hover:brightness-98'
+            }"
+            style="background-color:${p.bg}; border-color:${p.border}; color:${p.text};"
+          >
+            <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${p.dot};"></span>
+            <span class="truncate">${p.label.replace('소프트 ', '')}</span>
+          </button>
+        `;
+      }).join('');
+
+      updateModalPreview();
+    }
+
+    function selectModalColor(key) {
+      modalPickedColor = key || 'none';
+      renderModalColors();
+    }
+
+    function toggleModalPresetColor(key) {
+      modalPickedColor = (modalPickedColor === key) ? 'none' : key;
+      renderModalColors();
+    }
+
+    function updateModalPreview() {
+      const pal = getPalette(modalPickedColor);
+      const nameInput = document.getElementById('modalSubjName');
+      const previewBar = document.getElementById('modalHeaderPreview');
+      const previewDot = document.getElementById('modalPreviewDot');
+      const previewText = document.getElementById('modalPreviewText');
+
+      const displayTitle = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : '과목 헤더 미리보기';
+      previewText.textContent = displayTitle;
+
+      previewBar.style.backgroundColor = pal.headerBg || pal.bg;
+      previewBar.style.borderColor = pal.headerBorder || pal.border;
+      previewBar.style.color = pal.text;
+
+      if (pal.isNone) {
+        previewDot.style.backgroundColor = '#ffffff';
+        previewDot.style.border = '1.5px solid #cbd5e1';
+      } else {
+        previewDot.style.backgroundColor = pal.dot;
+        previewDot.style.border = 'none';
+      }
+    }
+
+    function openSubjectModal(subjId = '') {
+      const subj = subjId ? getSubject(subjId) : null;
+      document.getElementById('subjectModalTitle').textContent = subj ? '과목 편집' : '새 과목 추가';
+      document.getElementById('modalSubjId').value = subj ? subj.id : '';
+      document.getElementById('modalSubjName').value = subj ? subj.name : '';
+      document.getElementById('modalSubjMemo').value = subj ? (subj.memo || '') : '';
+
+      // 새 과목 추가 시 기본값은 항상 'none'(색상 선택 안 함)
+      modalPickedColor = subj ? (subj.color || 'none') : 'none';
+
+      const colorInput = document.getElementById('modalCustomColorInput');
+      if (colorInput && typeof modalPickedColor === 'string' && modalPickedColor.startsWith('#')) {
+        colorInput.value = modalPickedColor;
+      }
+
+      renderModalColors();
+      document.getElementById('subjectModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('modalSubjName').focus(), 40);
+    }
+
+    function closeSubjectModal() {
+      document.getElementById('subjectModal').classList.add('hidden');
+    }
+
+    function submitSubjectModal(e) {
+      e.preventDefault();
+      const id = document.getElementById('modalSubjId').value;
+      const name = document.getElementById('modalSubjName').value.trim();
+      const memo = document.getElementById('modalSubjMemo').value.trim();
+      if (!name) return;
+
+      const chosenColor = modalPickedColor || 'none';
+
+      if (id) {
+        const subj = getSubject(id);
+        if (subj) {
+          subj.name = name;
+          subj.color = chosenColor;
+          subj.memo = memo;
+          syncSubjectSnapshotToCalendar(subj);
+        }
+      } else {
+        state.subjects.push({
+          id: uid('subj'),
+          name,
+          color: chosenColor,
+          memo,
+          tasks: []
+        });
+      }
+
+      closeSubjectModal();
+      saveState();
+      renderAll();
+    }
+
+    // ==================== 좌우 창 리사이저 & 모바일 탭 ====================
+    (function initSplitResizer() {
+      const resizer = document.getElementById('paneResizer');
+      const container = document.getElementById('workspaceContainer');
+      let isResizing = false;
+
+      resizer.addEventListener('mousedown', (e) => {
+        if (window.innerWidth < 1024) return;
+        isResizing = true;
+        resizer.classList.add('active');
+        document.body.style.cursor = 'col-resize';
+        e.preventDefault();
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isResizing) return;
+        const rect = container.getBoundingClientRect();
+        const pct = ((e.clientX - rect.left) / rect.width) * 100;
+        const clamped = Math.min(78, Math.max(35, Math.round(pct * 10) / 10));
+        state.settings.leftWidthPercent = clamped;
+        document.getElementById('leftPane').style.width = `${clamped}%`;
+        document.getElementById('rightPane').style.width = `${100 - clamped}%`;
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (isResizing) {
+          isResizing = false;
+          resizer.classList.remove('active');
+          document.body.style.cursor = '';
+          saveState();
+        }
+      });
+
+      window.addEventListener('resize', syncHeaderAndControls);
+    })();
+
+    function setMobileTab(tab) {
+      const left = document.getElementById('leftPane');
+      const right = document.getElementById('rightPane');
+      const bBoth = document.getElementById('mobBtnBoth');
+      const bCal = document.getElementById('mobBtnCal');
+      const bSubj = document.getElementById('mobBtnSubj');
+
+      const act = 'px-2 py-0.5 rounded-[4px] bg-white font-semibold text-slate-800';
+      const inact = 'px-2 py-0.5 rounded-[4px] text-slate-500';
+
+      bBoth.className = tab === 'both' ? act : inact;
+      bCal.className = tab === 'cal' ? act : inact;
+      bSubj.className = tab === 'subj' ? act : inact;
+
+      left.classList.toggle('hidden', tab === 'subj');
+      right.classList.toggle('hidden', tab === 'cal');
+    }
+
+    // ==================== 초기화 / 비우기 / JSON 저장·불러오기 ====================
+    function confirmRestoreSample() {
+      openConfirm(
+        '초기 샘플 복원',
+        '참고 이미지의 8개 과목 계획과 시험·학습 일정 초기 데이터로 복원하시겠습니까?',
+        () => {
+          state = hydrateCalendarSnapshots(createInitialSampleState());
+          quickAssignTask = null;
+          saveState();
+          renderAll();
+          showToast('초기 샘플 데이터로 복원되었습니다.');
+        }
+      );
+    }
+
+    function confirmClearAll() {
+      openConfirm(
+        '달력 일정 전체 비우기',
+        '오른쪽 과목별 학습 계획 보드는 유지하고, 왼쪽 달력에 등록된 모든 시험과 일정을 비우시겠습니까? (배정 카운트도 모두 0으로 초기화됩니다)',
+        () => {
+          state.calendarByDate = {};
+          saveState();
+          renderAll();
+          showToast('달력 일정을 모두 비웠습니다.');
+        }
+      );
+    }
+
+    function exportJsonFile() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `학습일정플래너_${todayYMD()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('JSON 백업 파일을 저장했습니다.');
+    }
+
+    function importJsonFile(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed || !Array.isArray(parsed.subjects) || !parsed.calendarByDate) {
+            showToast('올바른 플래너 JSON 파일이 아닙니다.');
+            return;
+          }
+          state = hydrateCalendarSnapshots(parsed);
+          saveState();
+          renderAll();
+          showToast('일정 데이터를 불러왔습니다.');
+        } catch (err) {
+          showToast('파일을 읽는 중 오류가 발생했습니다.');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // 전역 클릭 & ESC 닫기 처리
+    window.addEventListener('click', (e) => {
+      const popWrap = document.getElementById('examPopoverWrap');
+      if (popWrap && !popWrap.contains(e.target)) {
+        document.getElementById('examPopoverPanel').classList.add('hidden');
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (quickAssignTask) cancelQuickAssign();
+        document.getElementById('examPopoverPanel').classList.add('hidden');
+        closeSubjectModal();
+        resolveConfirm(false);
+      }
+    });
+
+
+    const PENDING_ACTION = __PENDING_ACTION_JSON__;
+
+    function normalizeImportedPlannerData(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const cloned = JSON.parse(JSON.stringify(raw));
+      if (!cloned.settings || typeof cloned.settings !== 'object') {
+        cloned.settings = createInitialSampleState().settings;
+      }
+      if (!Array.isArray(cloned.subjects)) {
+        cloned.subjects = [];
+      }
+      if (!cloned.calendarByDate || typeof cloned.calendarByDate !== 'object') {
+        cloned.calendarByDate = {};
+      }
+
+      const existingSubjIds = new Set(cloned.subjects.map(s => s.id));
+      for (const ymd of Object.keys(cloned.calendarByDate)) {
+        const list = cloned.calendarByDate[ymd] || [];
+        for (const item of list) {
+          if (item.subjectId && !existingSubjIds.has(item.subjectId)) {
+            const fallback = SAMPLE_SUBJECT_FALLBACK[item.subjectId] || {};
+            const restoredName = item.subjectName || fallback.name;
+            if (restoredName) {
+              cloned.subjects.push({
+                id: item.subjectId,
+                name: restoredName,
+                color: item.subjectColor || fallback.color || 'none',
+                memo: '',
+                tasks: []
+              });
+              existingSubjIds.add(item.subjectId);
+            }
+          }
+        }
+      }
+      return hydrateCalendarSnapshots(cloned);
+    }
+
+    function executePendingActionIfAny() {
+      if (!PENDING_ACTION || !PENDING_ACTION.type || CURRENT_USER_ID === 'guest') return;
+
+      if (PENDING_ACTION.type === 'set_add_bar') {
+        state.settings.showAddBar = !!PENDING_ACTION.show;
+        saveState(true);
+        syncHeaderAndControls();
+        return;
+      }
+
+      if (PENDING_ACTION.type === 'add_exam') {
+        const { date, category, subjectId, text } = PENDING_ACTION;
+        if (date && text) {
+          if (!state.calendarByDate[date]) state.calendarByDate[date] = [];
+          const list = state.calendarByDate[date];
+          let insertIdx = 0;
+          while (insertIdx < list.length && list[insertIdx].kind === 'exam') {
+            insertIdx++;
+          }
+          const subjObj = subjectId ? getSubject(subjectId) : null;
+          list.splice(insertIdx, 0, {
+            id: uid('ci'),
+            kind: 'exam',
+            category: category || '기말고사',
+            text,
+            subjectId: subjectId || '',
+            subjectColor: subjObj ? (subjObj.color || 'none') : 'none',
+            subjectName: subjObj ? subjObj.name : '',
+            sourceTaskId: null,
+            done: false
+          });
+          ensureDateVisible(date);
+          saveState();
+          renderAll();
+          flashDateCell(date);
+          showToast(`${date.slice(5).replace('-', '.')}에 '${text}' 일정이 추가되었습니다.`);
+        }
+      } else if (PENDING_ACTION.type === 'delete_exam') {
+        const { date, id } = PENDING_ACTION;
+        if (date && id) {
+          deleteCalendarItem(date, id);
+          showToast('시험 일정이 삭제되었습니다.');
+        }
+      } else if (PENDING_ACTION.type === 'jump_date') {
+        const { date } = PENDING_ACTION;
+        if (date) {
+          ensureDateVisible(date);
+          saveState();
+          renderAll();
+          flashDateCell(date);
+        }
+      } else if (PENDING_ACTION.type === 'jump_date_toast') {
+        const { date, text } = PENDING_ACTION;
+        if (date) {
+          ensureDateVisible(date);
+          saveState();
+          renderAll();
+          flashDateCell(date);
+          if (text) {
+            showToast(`${date.slice(5).replace('-', '.')}에 '${text}' 일정이 추가되었습니다.`);
+          }
+        }
+      } else if (PENDING_ACTION.type === 'print') {
+        setTimeout(() => printCalendar(), 150);
+      } else if (PENDING_ACTION.type === 'reset_all') {
+        try { localStorage.removeItem(LOCAL_BACKUP_KEY); } catch (e) {}
+        state = hydrateCalendarSnapshots(createInitialSampleState());
+        quickAssignTask = null;
+        saveState(true);
+        renderAll();
+        showToast('초기 빈 구성 틀 상태로 초기화되었습니다.');
+      } else if (PENDING_ACTION.type === 'export_json') {
+        exportJsonFile();
+      } else if (PENDING_ACTION.type === 'import_json') {
+        const normalized = normalizeImportedPlannerData(PENDING_ACTION.data);
+        if (normalized) {
+          state = normalized;
+          saveState();
+          renderAll();
+          showToast('JSON 데이터를 계정 DB에 저장했습니다.');
+        }
+      }
+    }
+
+    window.onload = function () {
+      document.getElementById('barExamDate').value = todayYMD();
+      window.__lastSyncedSubjSig = (state.subjects || []).map(s => `${s.id}:${s.name}:${s.color}`).join('|');
+      renderAll();
+      executePendingActionIfAny();
+    };
+  </script>
+</body>
+</html>
