@@ -49,24 +49,50 @@ st.set_page_config(
 
 init_db()
 
-DB_SYNC_PORT = 0
+@st.cache_resource
+def start_planner_db_api_server():
+    class PlannerSyncHandler(BaseHTTPRequestHandler):
+        def _send_cors_headers(self, status=200):
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.end_headers()
 
-def _handle_cloud_planner_sync():
-    raw_payload = st.session_state.get("cloud_db_sync_box", "")
-    if not raw_payload:
-        return
-    try:
-        payload = json.loads(raw_payload)
-        userid = str(payload.get("userid", "")).strip()
-        planner_obj = payload.get("planner")
-        if userid and userid != "guest" and isinstance(planner_obj, dict):
-            if "subjects" in planner_obj and "calendarByDate" in planner_obj:
-                save_user_planner_json(userid, json.dumps(planner_obj, ensure_ascii=False))
-    except Exception:
-        pass
-    finally:
-        st.session_state["cloud_db_sync_box"] = ""
+        def do_OPTIONS(self):
+            self._send_cors_headers(200)
 
+        def do_POST(self):
+            if self.path != "/save_planner":
+                self._send_cors_headers(404)
+                return
+            try:
+                content_len = int(self.headers.get("Content-Length", "0"))
+                raw_body = self.rfile.read(content_len).decode("utf-8")
+                payload = json.loads(raw_body)
+                userid = str(payload.get("userid", "")).strip()
+                planner_obj = payload.get("planner")
+                if userid and userid != "guest" and isinstance(planner_obj, dict):
+                    if "subjects" in planner_obj and "calendarByDate" in planner_obj:
+                        save_user_planner_json(userid, json.dumps(planner_obj, ensure_ascii=False))
+                self._send_cors_headers(200)
+                self.wfile.write(b'{"ok": true}')
+            except Exception as e:
+                self._send_cors_headers(500)
+                self.wfile.write(json.dumps({"ok": False, "error": str(e)}).encode("utf-8"))
+
+        def log_message(self, format, *args):
+            return
+
+    server = HTTPServer(("127.0.0.1", 0), PlannerSyncHandler)
+    port = server.server_address[1]
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    return port
+
+
+DB_SYNC_PORT = start_planner_db_api_server()
 
 
 # 세션 상태 초기화 및 URL 쿼리 파라미터 기반 자동 로그인 복구
@@ -679,16 +705,6 @@ with st.sidebar:
                         else:
                             st.error(msg)
 
-    if hasattr(_dbh, "get_github_sync_status"):
-        gh_ok, gh_msg = _dbh.get_github_sync_status()
-        badge_bg = "#eef5ed" if gh_ok else "#fdf2f2"
-        badge_bd = "#cfe0cd" if gh_ok else "#f2c6c6"
-        badge_fg = "#3f5247" if gh_ok else "#9b2c2c"
-        st.markdown(
-            f'<div style="margin-top:12px; padding:7px 11px; border-radius:12px; background:{badge_bg}; border:1px solid {badge_bd}; color:{badge_fg}; font-size:11px; line-height:1.4;">☁️ <b>DB 동기화:</b> {gh_msg}</div>',
-            unsafe_allow_html=True,
-        )
-
 # ==================== 본문 최상단 1단 컨트롤 바 ====================
 top_cols = st.columns([1.35, 1.35, 1.0, 1.15, 1.0, 1.0], gap="small")
 
@@ -815,14 +831,6 @@ html_code = html_code.replace("__DB_SYNC_PORT__", str(DB_SYNC_PORT))
 html_code = html_code.replace("__INITIAL_DB_JSON__", initial_db_payload)
 html_code = html_code.replace("__PENDING_ACTION_JSON__", action_payload)
 
-if is_auth:
-    st.text_input(
-        "db_sync",
-        key="cloud_db_sync_box",
-        on_change=_handle_cloud_planner_sync,
-        label_visibility="collapsed",
-    )
-
 parent_listener_script = """
 <script>
 (function() {
@@ -854,20 +862,8 @@ parent_listener_script = """
       window.parent.document.title = '\u00A0';
       return;
     }
-    if (data.type === 'STRONGFLWL_SAVE_PLANNER') {
-      try {
-        const inp = window.parent.document.querySelector('input[aria-label="db_sync"]');
-        if (inp) {
-          const nativeSetter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, 'value').set;
-          nativeSetter.call(inp, data.payload);
-          inp.dispatchEvent(new Event('input', { bubbles: true }));
-          inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
-          inp.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      } catch (e) {}
-      return;
-    }
     if (data.type === 'STRONGFLWL_SUBJECTS_UPDATED') {
+      // 과목 추가/수정/삭제 직후 숨김 Streamlit 동기화 버튼을 클릭하여 Python selectbox 옵션을 즉시 갱신
       const syncWrap = window.parent.document.querySelector('div.st-key-subj_refresh_trigger button');
       if (syncWrap) {
         syncWrap.click();

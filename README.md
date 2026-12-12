@@ -15,21 +15,8 @@
 
 - **`ImportError` 방지 호환성 패치 적용**: `run.py`와 `db_helper.py` 버전이 어긋나 `get_user_by_userid` 임포트 오류가 발생하는 문제를 차단하기 위해, `run.py`에 안전한 폴백 조회 함수를 내장하고 최신 `db_helper.py`와 함께 패키징했습니다.
 
-- **GitHub 비공개 저장소 자동 DB 동기화 (`strongflwl.db`)**: Streamlit Cloud 앱에서 회원가입, 상태메세지 수정, 일정 추가·수정이 발생할 때마다 GitHub REST API를 통해 본인 저장소의 `strongflwl.db` 파일에 자동 커밋되며, 서버 절전 모드 재시작 시에도 최신 `strongflwl.db`를 자동으로 불러와 영구 보존합니다.
-
-- **Streamlit Cloud(HTTPS) 실시간 DB 동기화 및 상태 표시**: 클라우드 보안 정책에 막히지 않는 부모 창 통신 채널(`cloud_db_sync_box`)을 통해 달력 일정과 과목 수정 내역까지 GitHub `strongflwl.db`에 자동 커밋되며, 사이드바 하단에서 연결 및 동기화 상태를 바로 확인할 수 있습니다.
-
 ## 2. 실행 방법
 ```powershell
 cd strongflwl
 python -m streamlit run run.py
-```
-
-## 3. Streamlit Cloud 영구 저장(GitHub DB 동기화) 설정 방법
-1. GitHub **Settings → Developer settings → Personal access tokens → Tokens (classic)** 에서 `repo` 권한을 체크해 토큰(`ghp_...`)을 발급받습니다.
-2. Streamlit Cloud 앱 관리(**Settings → Secrets**)에 아래 3줄을 입력하고 저장합니다.
-```toml
-GITHUB_TOKEN = "발급받은_ghp_토큰"
-GITHUB_REPO = "본인아이디/strongflwl"
-GITHUB_DB_PATH = "strongflwl.db"
 ```
