@@ -5,15 +5,38 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from datetime import date, datetime
 import streamlit as st
 import streamlit.components.v1 as components
+import db_helper as _dbh
 from db_helper import (
     init_db,
     register_user,
     authenticate_user,
-    get_user_by_userid,
     update_user_status_msg,
     load_user_planner_json,
     save_user_planner_json,
 )
+
+if hasattr(_dbh, "get_user_by_userid"):
+    get_user_by_userid = _dbh.get_user_by_userid
+else:
+    def get_user_by_userid(userid: str):
+        if not userid or userid == "guest":
+            return None
+        conn = _dbh.get_connection()
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT id_num, username, userid, status_msg FROM users WHERE userid = ?",
+            (userid.strip(),),
+        )
+        row = cur.fetchone()
+        conn.close()
+        if not row:
+            return None
+        return {
+            "id_num": row["id_num"],
+            "username": row["username"],
+            "userid": row["userid"],
+            "status_msg": row["status_msg"] or "",
+        }
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
