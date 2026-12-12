@@ -131,3 +131,24 @@ def save_user_planner_json(userid: str, planner_json: str):
     conn.commit()
     conn.close()
     return True
+
+
+def get_user_by_userid(userid: str):
+    if not userid or userid == "guest":
+        return None
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT id_num, username, userid, status_msg FROM users WHERE userid = ?",
+        (userid.strip(),),
+    )
+    row = cur.fetchone()
+    conn.close()
+    if not row:
+        return None
+    return {
+        "id_num": row["id_num"],
+        "username": row["username"],
+        "userid": row["userid"],
+        "status_msg": row["status_msg"] or "",
+    }

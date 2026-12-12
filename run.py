@@ -9,6 +9,7 @@ from db_helper import (
     init_db,
     register_user,
     authenticate_user,
+    get_user_by_userid,
     update_user_status_msg,
     load_user_planner_json,
     save_user_planner_json,
@@ -71,11 +72,17 @@ def start_planner_db_api_server():
 DB_SYNC_PORT = start_planner_db_api_server()
 
 
-# 세션 상태 초기화
+# 세션 상태 초기화 및 URL 쿼리 파라미터 기반 자동 로그인 복구
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
 if "user_info" not in st.session_state:
     st.session_state.user_info = None
+
+if not st.session_state.logged_in and "uid" in st.query_params:
+    restored_user = get_user_by_userid(str(st.query_params["uid"]))
+    if restored_user:
+        st.session_state.logged_in = True
+        st.session_state.user_info = restored_user
 if "show_add_bar" not in st.session_state:
     st.session_state.show_add_bar = True
 if "pending_action" not in st.session_state:
@@ -395,31 +402,55 @@ st.markdown(
         pointer-events: none !important;
     }
 
-    /* ==================== 본문 상단 헤더 & 몽글몽글 알약 버튼 ==================== */
+    /* ==================== 본문 상단 헤더: Streamlit 기본 사이드바 접기(<<) / 펼치기(>>) 동일 스타일 복원 ==================== */
     header[data-testid="stHeader"] {
         background: transparent !important;
-        height: 2.5rem !important;
+        height: 2.8rem !important;
         pointer-events: none !important;
-        z-index: 999990 !important;
+        z-index: 1000010 !important;
     }
     header[data-testid="stHeader"] [data-testid="stToolbar"],
     header[data-testid="stHeader"] [data-testid="stSidebarCollapsedControl"],
-    header[data-testid="stHeader"] button {
+    header[data-testid="stHeader"] [data-testid="stExpandSidebarButton"],
+    header[data-testid="stHeader"] button,
+    div[data-testid="stSidebarCollapsedControl"],
+    div[data-testid="stExpandSidebarButton"] {
         pointer-events: auto !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        z-index: 1000020 !important;
     }
 
+    /* 사이드바 펼치기(>>) 버튼도 사이드바 내부 접기(<<) 버튼과 동일한 스타일로 표시 */
+    div[data-testid="stSidebarCollapsedControl"] button,
+    div[data-testid="stExpandSidebarButton"] button,
+    header[data-testid="stHeader"] button[data-testid="stBaseButton-headerNoPadding"] {
+        background-color: #ffffff !important;
+        border: 1.5px solid #e2e8df !important;
+        border-radius: 14px !important;
+        box-shadow: 0 2px 8px rgba(107, 144, 128, 0.08) !important;
+        color: #4a5950 !important;
+    }
+    div[data-testid="stSidebarCollapsedControl"] button:hover,
+    div[data-testid="stExpandSidebarButton"] button:hover,
+    header[data-testid="stHeader"] button[data-testid="stBaseButton-headerNoPadding"]:hover {
+        background-color: #eef5ed !important;
+        border-color: #9ec0ae !important;
+    }
+
+    /* 상단 헤더 줄(>> 펼치기 버튼) 아래부터 본문 1단(시험 목록 ~ 불러오기)이 시작되도록 상단 여백 확보 */
     section[data-testid="stMain"] .block-container {
-        padding-top: 0.45rem !important;
+        padding-top: 2.35rem !important;
         padding-bottom: 0.3rem !important;
         padding-left: 1.2rem !important;
         padding-right: 1.2rem !important;
         max-width: 100% !important;
         position: relative !important;
-        z-index: 999995 !important;
+        z-index: 1 !important;
     }
 
     section[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:first-of-type {
-        padding-right: 7.2rem !important;
+        padding-right: 0 !important;
     }
 
     div[data-testid="stVerticalBlock"] > div {
@@ -601,6 +632,7 @@ with st.sidebar:
             st.session_state.user_info = None
             st.session_state.pending_action = None
             st.session_state.show_import_box = False
+            st.query_params.clear()
             st.rerun()
     else:
         st.markdown(
@@ -628,6 +660,7 @@ with st.sidebar:
                     if user:
                         st.session_state.logged_in = True
                         st.session_state.user_info = user
+                        st.query_params["uid"] = user["userid"]
                         st.rerun()
                     else:
                         st.error("아이디 또는 비밀번호가 일치하지 않습니다.")
@@ -778,6 +811,24 @@ html_code = html_code.replace("__PENDING_ACTION_JSON__", action_payload)
 parent_listener_script = """
 <script>
 (function() {
+  // 첫 페이지 진입 시 1회만 사이드바가 닫혀 있다면 자동으로 펼쳐서 시작 (이후 사용자가 접기 버튼 클릭 시 방해하지 않음)
+  if (!window.parent.__strongflwlInitialSidebarChecked) {
+    window.parent.__strongflwlInitialSidebarChecked = true;
+    setTimeout(function() {
+      try {
+        const sidebar = window.parent.document.querySelector('section[data-testid="stSidebar"]');
+        const isCollapsed = sidebar && sidebar.getAttribute('aria-expanded') === 'false';
+        if (isCollapsed) {
+          const expandBtn =
+            window.parent.document.querySelector('[data-testid="stExpandSidebarButton"] button') ||
+            window.parent.document.querySelector('[data-testid="stSidebarCollapsedControl"] button') ||
+            window.parent.document.querySelector('header[data-testid="stHeader"] button[data-testid="stBaseButton-headerNoPadding"]');
+          if (expandBtn) expandBtn.click();
+        }
+      } catch (e) {}
+    }, 120);
+  }
+
   if (window.__strongflwlTitleListenerAttached) return;
   window.__strongflwlTitleListenerAttached = true;
 
@@ -800,4 +851,4 @@ parent_listener_script = """
 </script>
 """
 
-components.html(html_code + parent_listener_script, height=865, scrolling=False)
+components.html(html_code + parent_listener_script, height=840, scrolling=False)
