@@ -1218,26 +1218,27 @@
         try {
           localStorage.setItem(LOCAL_BACKUP_KEY, payloadStr);
         } catch (e) {}
-        if (DB_SYNC_PORT) {
-          const subjSig = (state.subjects || []).map(s => `${s.id}:${s.name}:${s.color}`).join('|');
-          const prevSig = window.__lastSyncedSubjSig;
-          window.__lastSyncedSubjSig = subjSig;
 
-          fetch(`http://127.0.0.1:${DB_SYNC_PORT}/save_planner`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              userid: CURRENT_USER_ID,
-              planner: state
-            }),
-            keepalive: true
-          }).then(() => {
-            if (prevSig !== undefined && prevSig !== subjSig) {
-              try {
-                window.parent.postMessage({ type: 'STRONGFLWL_SUBJECTS_UPDATED' }, '*');
-              } catch (e) {}
-            }
-          }).catch(() => {});
+        const subjSig = (state.subjects || []).map(s => `${s.id}:${s.name}:${s.color}`).join('|');
+        const prevSig = window.__lastSyncedSubjSig;
+        window.__lastSyncedSubjSig = subjSig;
+
+        const syncEnvelope = JSON.stringify({
+          userid: CURRENT_USER_ID,
+          planner: state
+        });
+
+        try {
+          window.parent.postMessage({
+            type: 'STRONGFLWL_SAVE_PLANNER',
+            payload: syncEnvelope
+          }, '*');
+        } catch (e) {}
+
+        if (prevSig !== undefined && prevSig !== subjSig) {
+          try {
+            window.parent.postMessage({ type: 'STRONGFLWL_SUBJECTS_UPDATED' }, '*');
+          } catch (e) {}
         }
       } catch (e) {
         console.error('DB sync failed:', e);

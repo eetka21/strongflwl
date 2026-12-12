@@ -15,12 +15,14 @@ DB_PATH = os.path.join(BASE_DIR, "strongflwl.db")
 _DB_LOCK = threading.Lock()
 _SYNC_TIMER = None
 _INITIAL_PULLED = False
+_LAST_SYNC_STATUS = "초기화 대기 중"
 
 
 def _get_github_config():
     token = ""
     repo = ""
     db_path = "strongflwl.db"
+    branch = ""
     try:
         if "GITHUB_TOKEN" in st.secrets:
             token = str(st.secrets["GITHUB_TOKEN"]).strip()
@@ -28,13 +30,25 @@ def _get_github_config():
             repo = str(st.secrets["GITHUB_REPO"]).strip()
         if "GITHUB_DB_PATH" in st.secrets and str(st.secrets["GITHUB_DB_PATH"]).strip():
             db_path = str(st.secrets["GITHUB_DB_PATH"]).strip().lstrip("/")
+        if "GITHUB_BRANCH" in st.secrets and str(st.secrets["GITHUB_BRANCH"]).strip():
+            branch = str(st.secrets["GITHUB_BRANCH"]).strip()
     except Exception:
         pass
 
     token = token or os.environ.get("GITHUB_TOKEN", "").strip()
     repo = repo or os.environ.get("GITHUB_REPO", "").strip()
     db_path = os.environ.get("GITHUB_DB_PATH", db_path).strip().lstrip("/") or "strongflwl.db"
-    return token, repo, db_path
+    branch = os.environ.get("GITHUB_BRANCH", branch).strip()
+    return token, repo, db_path, branch
+
+
+def get_github_sync_status():
+    token, repo, db_path, _ = _get_github_config()
+    if not token or not repo:
+        return False, "Secrets 미설정 (GITHUB_TOKEN / GITHUB_REPO 확인)"
+    if token in ("ghp_...", "발급받은_ghp_토큰"):
+        return False, "GITHUB_TOKEN에 실제 토큰 값을 입력해야 합니다"
+    return True, f"{repo}/{db_path} ({_LAST_SYNC_STATUS})"
 
 
 def _github_api_request(url: str, token: str, method: str = "GET", payload: dict = None):
@@ -56,16 +70,19 @@ def _github_api_request(url: str, token: str, method: str = "GET", payload: dict
 
 
 def pull_db_from_github_once():
-    global _INITIAL_PULLED
+    global _INITIAL_PULLED, _LAST_SYNC_STATUS
     if _INITIAL_PULLED:
         return
     _INITIAL_PULLED = True
 
-    token, repo, gh_path = _get_github_config()
-    if not token or not repo:
+    token, repo, gh_path, branch = _get_github_config()
+    if not token or not repo or token in ("ghp_...", "발급받은_ghp_토큰"):
+        _LAST_SYNC_STATUS = "토큰 미설정"
         return
 
     api_url = f"https://api.github.com/repos/{repo}/contents/{gh_path}"
+    if branch:
+        api_url += f"?ref={branch}"
     try:
         info = _github_api_request(api_url, token, method="GET")
         content_b64 = info.get("content", "")
@@ -75,65 +92,82 @@ def pull_db_from_github_once():
                 with _DB_LOCK:
                     with open(DB_PATH, "wb") as f:
                         f.write(db_bytes)
+                _LAST_SYNC_STATUS = "GitHub DB 불러오기 완료"
     except urllib.error.HTTPError as e:
-        if e.code != 404:
-            print(f"[GitHub DB Pull Warning] HTTP {e.code}")
+        if e.code == 404:
+            _LAST_SYNC_STATUS = "새 DB 생성 대기 중 (404)"
+        else:
+            _LAST_SYNC_STATUS = f"불러오기 오류 HTTP {e.code}"
     except Exception as e:
-        print(f"[GitHub DB Pull Warning] {e}")
+        _LAST_SYNC_STATUS = f"불러오기 오류: {e}"
 
 
 def push_db_to_github_now(commit_msg: str = "chore: sync strongflwl.db from streamlit"):
-    token, repo, gh_path = _get_github_config()
-    if not token or not repo or not os.path.exists(DB_PATH):
+    global _LAST_SYNC_STATUS
+    token, repo, gh_path, branch = _get_github_config()
+    if not token or not repo or token in ("ghp_...", "발급받은_ghp_토큰") or not os.path.exists(DB_PATH):
         return False
 
-    api_url = f"https://api.github.com/repos/{repo}/contents/{gh_path}"
-    try:
-        with _DB_LOCK:
-            with open(DB_PATH, "rb") as f:
-                db_bytes = f.read()
+    base_api_url = f"https://api.github.com/repos/{repo}/contents/{gh_path}"
+    get_url = f"{base_api_url}?ref={branch}" if branch else base_api_url
 
-        if not db_bytes.startswith(b"SQLite format 3"):
-            return False
-
-        sha = None
+    for attempt in range(2):
         try:
-            existing = _github_api_request(api_url, token, method="GET")
-            sha = existing.get("sha")
+            with _DB_LOCK:
+                with open(DB_PATH, "rb") as f:
+                    db_bytes = f.read()
+
+            if not db_bytes.startswith(b"SQLite format 3"):
+                return False
+
+            sha = None
+            try:
+                existing = _github_api_request(get_url, token, method="GET")
+                sha = existing.get("sha")
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+
+            payload = {
+                "message": commit_msg,
+                "content": base64.b64encode(db_bytes).decode("ascii"),
+            }
+            if sha:
+                payload["sha"] = sha
+            if branch:
+                payload["branch"] = branch
+
+            _github_api_request(base_api_url, token, method="PUT", payload=payload)
+            _LAST_SYNC_STATUS = f"동기화 완료 ({datetime.now().strftime('%H:%M:%S')})"
+            return True
         except urllib.error.HTTPError as e:
-            if e.code != 404:
-                raise
-
-        payload = {
-            "message": commit_msg,
-            "content": base64.b64encode(db_bytes).decode("ascii"),
-        }
-        if sha:
-            payload["sha"] = sha
-
-        _github_api_request(api_url, token, method="PUT", payload=payload)
-        return True
-    except Exception as e:
-        print(f"[GitHub DB Push Error] {e}")
-        return False
+            if e.code == 409 and attempt == 0:
+                continue
+            _LAST_SYNC_STATUS = f"저장 오류 HTTP {e.code}"
+            print(f"[GitHub DB Push Error] HTTP {e.code}: {e.reason}")
+            return False
+        except Exception as e:
+            _LAST_SYNC_STATUS = f"저장 오류: {e}"
+            print(f"[GitHub DB Push Error] {e}")
+            return False
+    return False
 
 
 def schedule_github_db_sync(commit_msg: str = "chore: update strongflwl.db", immediate: bool = False):
     global _SYNC_TIMER
-    token, repo, _ = _get_github_config()
-    if not token or not repo:
+    token, repo, _, _ = _get_github_config()
+    if not token or not repo or token in ("ghp_...", "발급받은_ghp_토큰"):
         return
 
     if immediate:
         if _SYNC_TIMER is not None:
             _SYNC_TIMER.cancel()
-        t = threading.Thread(target=push_db_to_github_now, args=(commit_msg,), daemon=True)
-        t.start()
+        push_db_to_github_now(commit_msg)
         return
 
     if _SYNC_TIMER is not None:
         _SYNC_TIMER.cancel()
-    _SYNC_TIMER = threading.Timer(1.5, push_db_to_github_now, args=(commit_msg,))
+    _SYNC_TIMER = threading.Timer(1.2, push_db_to_github_now, args=(commit_msg,))
     _SYNC_TIMER.daemon = True
     _SYNC_TIMER.start()
 
